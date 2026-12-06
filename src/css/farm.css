@@ -41,17 +41,21 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: clamp(8px, 1.2vh, 14px);
-  width: min(620px, 100%);
+  gap: clamp(6px, 1vh, 11px);
+  width: min(660px, 100%);
   max-height: calc(100dvh - max(clamp(16px, 3.2vh, 36px), env(safe-area-inset-top) + env(safe-area-inset-bottom)));
   min-height: 0;
-  padding: clamp(12px, 1.6vw, 20px);
+  padding: clamp(10px, 1.4vw, 16px);
   background:
     radial-gradient(120% 70% at 50% 0%, rgba(232, 163, 61, .07) 0%, transparent 60%),
-    linear-gradient(170deg, var(--bg-raise), var(--bg-panel) 46%, var(--bg-deep));
+    color-mix(in srgb, var(--bg-panel) 92%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid var(--line-strong);
   border-radius: var(--st-radius-lg);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, .62);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, .66),
+    inset 0 1px 0 rgba(255, 255, 255, .05);
   transform: translateY(10px) scale(.988);
   transition:
     opacity var(--st-dur-move) var(--st-ease-out),
@@ -69,7 +73,7 @@
 .farm-head {
   flex: 0 0 auto;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--st-gap-sm);
   min-width: 0;
@@ -78,27 +82,30 @@
 .farm-head-text {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
   min-width: 0;
+  padding-left: 10px;
+  border-left: 3px solid var(--amber);
 }
 
 .farm-title {
   margin: 0;
   font-family: var(--st-font-display);
-  font-size: clamp(1.1rem, .95rem + .85vw, 1.7rem);
-  font-weight: 600;
+  font-size: clamp(1.08rem, .94rem + .75vw, 1.55rem);
+  font-weight: 700;
   letter-spacing: .06em;
   text-transform: uppercase;
-  line-height: 1.1;
+  line-height: 1.08;
   color: var(--tx-bright);
 }
 
 .farm-sub {
   margin: 0;
-  font-size: var(--st-size-cap);
-  line-height: 1.45;
+  font-size: var(--st-size-label);
+  line-height: 1.32;
   color: var(--tx-soft);
-  max-width: 42ch;
+  opacity: .84;
+  max-width: 44ch;
 }
 
 .farm-head-side {
@@ -172,8 +179,8 @@
     'bar  bar  bar';
   align-items: center;
   gap: 2px clamp(6px, .8vw, 9px);
-  padding: clamp(7px, 1vh, 10px) clamp(9px, 1vw, 12px);
-  min-height: 44px;
+  padding: clamp(5px, .8vh, 8px) clamp(8px, 1vw, 11px);
+  min-height: 40px;
   background: var(--bg-inset);
   border: 1px solid var(--line-hair);
   border-radius: var(--st-radius);
@@ -251,19 +258,27 @@
 .farm-note {
   flex: 0 0 auto;
   margin: 0;
-  padding: 7px clamp(9px, 1vw, 12px);
+  padding: 5px clamp(9px, 1vw, 12px);
   background: var(--fail-glow);
   border-left: 3px solid var(--fail);
   border-radius: var(--st-radius);
-  font-size: var(--st-size-cap);
-  line-height: 1.45;
+  font-size: var(--st-size-label);
+  line-height: 1.38;
   color: var(--tx-bright);
 }
 
 .farm-note[hidden] { display: none; }
 
+.farm-water-note {
+  margin: 0;
+  padding: 4px clamp(9px, 1vw, 12px);
+  font-size: var(--st-size-label);
+  line-height: 1.35;
+  opacity: .82;
+}
+
 /* ============================================================
-   LƯỚI MƯỜI HAI KHAY
+   LƯỚI MƯỜI HAI KHAY — HERO THỊ GIÁC
    ============================================================ */
 
 .farm-body {
@@ -273,82 +288,190 @@
   justify-content: center;
   overflow-y: auto;
   overflow-x: hidden;
-  padding-right: 2px;
+  padding: 2px 2px 4px;
 }
 
 .farm-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr));
-  gap: clamp(8px, 1.2vw, 14px);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(8px, 1.1vw, 12px);
   align-content: start;
   width: 100%;
-  /* Chặn ở bốn cột. auto-fit chỉ tính theo bề rộng, mà khe hở co
-     xuống 9px trên màn 768 thì năm cột 88px vẫn lọt. Vì vậy trần
-     bề rộng phải nhỏ hơn 5 × 88 + 4 × 9 = 476px. Hẹp hơn 470px
-     thì lưới tự rơi xuống ba rồi hai cột. */
-  max-width: 470px;
+  max-width: 100%;
   margin: 0 auto;
+}
+
+@media (max-width: 480px) {
+  .farm-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .farm-plot {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 2px;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
   min-width: 0;
   min-height: 44px;
-  padding: clamp(6px, .9vw, 9px) clamp(5px, .7vw, 8px) clamp(4px, .6vw, 6px);
+  padding: 0;
+  overflow: hidden;
   font: inherit;
   color: inherit;
   text-align: center;
-  background: linear-gradient(180deg, var(--bg-inset), var(--bg-void));
-  border: 1px solid var(--line);
-  border-radius: var(--st-radius);
+  background: linear-gradient(180deg, var(--bg-raise), var(--bg-void));
+  border: 1px solid var(--line-strong);
+  border-radius: var(--st-radius-lg);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .10),
+    inset 0 -1px 0 rgba(0, 0, 0, .55),
+    inset 0 0 0 2px color-mix(in srgb, var(--bg-void) 65%, transparent),
+    0 3px 10px rgba(0, 0, 0, .42);
   cursor: pointer;
   transition:
     border-color var(--st-dur-move) var(--st-ease-out),
+    background var(--st-dur-move) var(--st-ease-out),
     box-shadow var(--st-dur-move) var(--st-ease-out),
     transform var(--st-dur-move) var(--st-ease-out);
 }
 
+/* Viền khung kim loại bay thuỷ canh ở 4 góc */
+.farm-plot::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  z-index: 3;
+  border-radius: calc(var(--st-radius-lg) - 2px);
+  border: 1px solid rgba(255, 255, 255, .07);
+  pointer-events: none;
+  transition: border-color var(--st-dur-move) var(--st-ease-out);
+}
+
 .farm-plot:hover,
 .farm-plot:focus-visible {
-  border-color: var(--amber-dim);
+  border-color: var(--amber);
+  background: linear-gradient(180deg, var(--bg-panel), var(--bg-inset));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .14),
+    0 8px 20px rgba(0, 0, 0, .52),
+    0 0 0 1px var(--amber-dim);
   outline: none;
+}
+
+.farm-plot:hover::before,
+.farm-plot:focus-visible::before {
+  border-color: color-mix(in srgb, var(--amber) 36%, transparent);
 }
 
 .farm-plot:focus-visible {
   border-color: var(--amber);
-  box-shadow: 0 0 0 2px var(--amber-glow);
+  box-shadow: 0 0 0 2px var(--amber-glow), 0 6px 18px rgba(0, 0, 0, .48);
 }
 
 .farm-plot:active { transform: translateY(1px); }
 
+/* Khung tranh thực vật tràn toàn bộ ô vuông */
 .farm-plot-art {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  overflow: hidden;
+}
+
+.farm-plot-art img {
   display: block;
   width: 100%;
-  aspect-ratio: 64 / 56;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--st-dur-move) var(--st-ease-out);
 }
 
 .farm-plot-art svg {
   display: block;
-  width: 100%;
-  height: 100%;
+  width: 82%;
+  height: 82%;
+  margin-bottom: 14%;
   overflow: visible;
 }
 
-.farm-plot-tag {
+/* Lớp phủ tối mờ đáy ô cho thanh tiến độ & nhãn giai đoạn */
+.farm-plot-scrim {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 16px 7px 6px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(7, 9, 13, .76) 44%,
+    rgba(7, 9, 13, .94) 100%
+  );
+  pointer-events: none;
+}
+
+.farm-plot-bar {
   display: block;
+  width: 100%;
+  height: 4px;
+  background: rgba(255, 255, 255, .14);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.farm-plot-bar-fill {
+  display: block;
+  height: 100%;
+  width: var(--progress, 0%);
+  background: var(--ok);
+  border-radius: inherit;
+  transition: width var(--st-dur-slow) var(--st-ease-out);
+}
+
+.farm-plot.is-planted .farm-plot-bar-fill { background: var(--cyan); }
+.farm-plot.is-ripe .farm-plot-bar-fill {
+  background: linear-gradient(90deg, var(--ok), var(--amber));
+}
+
+.farm-plot-tag {
+  position: absolute;
+  inset: auto 0 0 0;
+  z-index: 2;
+  display: block;
+  padding: 14px 6px 5px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(7, 9, 13, .76) 44%,
+    rgba(7, 9, 13, .94) 100%
+  );
   font-family: var(--st-font-mono);
-  font-size: clamp(.56rem, .54rem + .14vw, .68rem);
-  letter-spacing: .08em;
+  font-size: clamp(.75rem, .72rem + .08vw, .82rem);
+  font-weight: 500;
+  letter-spacing: .06em;
   text-transform: uppercase;
   line-height: 1.25;
-  color: var(--tx-dim);
+  color: var(--tx-soft);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .85);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.farm-plot-scrim .farm-plot-tag {
+  position: static;
+  padding: 0;
+  background: none;
 }
 
 /* ---------- bốn giai đoạn ---------- */
@@ -364,54 +487,88 @@
 
 .farm-plot.is-empty .farm-soil,
 .farm-plot.is-empty .farm-soil-top { opacity: .82; }
+.farm-plot.is-empty .farm-plot-tag { color: var(--tx-dim); }
 
 /* đã gieo: mầm nhỏ, mờ, chưa có sức sống */
-.farm-plot.is-planted .farm-plot-art { opacity: .78; }
+.farm-plot.is-planted {
+  border-color: color-mix(in srgb, var(--cyan) 42%, var(--line-strong));
+}
+.farm-plot.is-planted .farm-plot-art { opacity: .84; }
 .farm-plot.is-planted .farm-plot-tag { color: var(--cyan); }
 
 /* đang lớn: cây xanh, sáng dần */
-.farm-plot.is-grown { border-color: var(--line-strong); }
+.farm-plot.is-grown {
+  border-color: color-mix(in srgb, var(--ok) 48%, var(--line-strong));
+}
 .farm-plot.is-grown .farm-plot-tag { color: var(--ok); }
 
-/* chín: viền hổ phách và quầng sáng, nhìn là biết bấm được */
+/* chín: viền hổ phách + xanh lá phát sáng, nhìn là biết thu hoạch được */
 .farm-plot.is-ripe {
   border-color: var(--amber);
-  background: linear-gradient(180deg, rgba(232, 163, 61, .10), var(--bg-void));
-  box-shadow: 0 0 0 1px var(--amber-dim), 0 0 18px var(--amber-glow);
+  background: linear-gradient(180deg, rgba(232, 163, 61, .14), var(--bg-void));
+  box-shadow:
+    0 0 0 1px var(--amber),
+    0 0 18px var(--amber-glow),
+    0 0 28px var(--ok-glow),
+    inset 0 0 14px var(--amber-glow);
+}
+
+.farm-plot.is-ripe::before {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--amber));
 }
 
 .farm-plot.is-ripe .farm-plot-tag {
   color: var(--amber);
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .farm-plot.is-ripe:hover,
 .farm-plot.is-ripe:focus-visible {
-  box-shadow: 0 0 0 2px var(--amber), 0 0 24px var(--amber-glow);
+  box-shadow:
+    0 0 0 2px var(--amber),
+    0 0 24px rgba(232, 163, 61, .34),
+    0 0 32px var(--ok-glow);
 }
 
 @keyframes farm-ripe-pulse {
-  0%, 100% { box-shadow: 0 0 0 1px var(--amber-dim), 0 0 14px var(--amber-glow); }
-  50%      { box-shadow: 0 0 0 2px var(--amber), 0 0 24px rgba(232, 163, 61, .30); }
+  0%, 100% {
+    box-shadow:
+      0 0 0 1px var(--amber-dim),
+      0 0 14px var(--amber-glow),
+      0 0 20px var(--ok-glow);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px var(--amber),
+      0 0 24px rgba(232, 163, 61, .34),
+      0 0 30px rgba(111, 191, 138, .26);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   html:not(.motion-off) .farm-plot.is-ripe {
     animation: farm-ripe-pulse 2.8s var(--st-ease-in-out) infinite;
   }
-  html:not(.motion-off) .farm-plot:hover { transform: translateY(-2px); }
+  html:not(.motion-off) .farm-plot:hover:not(.is-blocked) {
+    transform: translateY(-3px);
+  }
+  html:not(.motion-off) .farm-plot:hover:not(.is-blocked) .farm-plot-art img {
+    transform: scale(1.04);
+  }
 }
 
 /* bị chặn vì hết nước hoặc hết hạt: vẫn bấm được để đọc lý do,
    nhưng trông như đang đóng */
 .farm-plot.is-blocked {
   border-style: dashed;
-  border-color: var(--line-hair);
+  border-color: var(--line);
   background: linear-gradient(180deg, var(--bg-deep), var(--bg-void));
+  box-shadow: none;
 }
 
+.farm-plot.is-blocked::before { border-color: transparent; }
 .farm-plot.is-blocked .farm-plot-art { opacity: .34; }
-.farm-plot.is-blocked .farm-plot-tag { color: var(--tx-ghost); }
+.farm-plot.is-blocked .farm-plot-tag { color: var(--tx-dim); opacity: .75; }
 
 .farm-plot.is-blocked:hover,
 .farm-plot.is-blocked:focus-visible {
@@ -430,13 +587,14 @@
   justify-content: center;
   flex-wrap: wrap;
   gap: 6px;
-  padding-top: clamp(6px, 1vh, 10px);
+  padding-top: clamp(5px, .8vh, 8px);
   border-top: 1px solid var(--line-hair);
   font-family: var(--st-font-mono);
   font-size: var(--st-size-label);
   letter-spacing: .08em;
   text-transform: uppercase;
   color: var(--tx-dim);
+  opacity: .88;
   text-align: center;
 }
 
@@ -530,33 +688,34 @@
    ============================================================ */
 
 @media (max-height: 660px) {
-  .farm-panel { gap: 7px; }
+  .farm-panel { gap: 6px; }
   .farm-sub { display: none; }
   .farm-foot { padding-top: 5px; }
-  .farm-plot-art { aspect-ratio: 64 / 46; }
+  .farm-plot,
+  .farm-plot-art { aspect-ratio: 64 / 52; }
 }
 
 @media (max-height: 560px) {
   .farm-panel {
     padding: clamp(9px, 1.2vw, 14px);
-    gap: 6px;
+    gap: 5px;
     width: min(720px, 100%);
   }
   .farm-title { font-size: clamp(1rem, .9rem + .6vw, 1.25rem); }
   .farm-close { width: 44px; height: 44px; }
   .farm-note {
-    padding: 5px 9px;
+    padding: 4px 9px;
     font-size: var(--st-size-label);
     line-height: 1.35;
   }
   .farm-grid {
     gap: 7px;
     max-width: 560px;
-    grid-template-columns: repeat(auto-fit, minmax(min(80px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(84px, 100%), 1fr));
   }
-  .farm-plot { padding: 5px 6px 3px; }
-  .farm-plot-art { aspect-ratio: 64 / 40; }
-  .farm-foot { font-size: calc(var(--st-size-label) * .92); }
+  .farm-plot { padding: 0; aspect-ratio: 64 / 46; }
+  .farm-plot-art { aspect-ratio: 64 / 46; }
+  .farm-foot { font-size: 12px; }
 }
 
 /* màn thấp và hẹp cùng lúc: giữ chân panel lại, bỏ phần quy tắc */
@@ -573,8 +732,35 @@
 html.motion-off .farm-overlay,
 html.motion-off .farm-panel,
 html.motion-off .farm-toast,
-html.motion-off .farm-meter-fill {
+html.motion-off .farm-meter-fill,
+html.motion-off .farm-plot,
+html.motion-off .farm-plot::before,
+html.motion-off .farm-plot-art img,
+html.motion-off .farm-plot-bar-fill {
   transition: none;
 }
 
+html.motion-off .farm-panel {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 html.motion-off .farm-plot.is-ripe { animation: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .farm-overlay,
+  .farm-panel,
+  .farm-toast,
+  .farm-meter-fill,
+  .farm-plot,
+  .farm-plot::before,
+  .farm-plot-art img,
+  .farm-plot-bar-fill {
+    transition: none;
+  }
+  .farm-panel {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .farm-plot.is-ripe { animation: none; }
+}

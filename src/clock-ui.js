@@ -90,6 +90,16 @@ export function createClockUi({ container, clock, getLang = () => 'vi', onLangCh
 
   const speedButtons = [];
   const speedInfo = typeof clock.speed === 'function' ? clock.speed() : { count: 1 };
+  let lastSpeedIndex = -1;
+  let tickTimer = 0;
+
+  function motionAllowed() {
+    if (document.documentElement.classList.contains('motion-off')) return false;
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    } catch { /* ignore */ }
+    return true;
+  }
 
   for (let i = 0; i < (speedInfo.count || 1); i++) {
     const btn = document.createElement('button');
@@ -105,6 +115,8 @@ export function createClockUi({ container, clock, getLang = () => 'vi', onLangCh
 
   function paintSpeed(info) {
     if (!info) return;
+    const changed = lastSpeedIndex !== -1 && info.index !== lastSpeedIndex;
+    lastSpeedIndex = info.index;
     speedButtons.forEach((btn, i) => {
       const isFast = i === speedButtons.length - 1 && speedButtons.length > 2;
       /* Nút thứ ba có thêm mũi tên tua để phân biệt với hai nút
@@ -119,6 +131,13 @@ export function createClockUi({ container, clock, getLang = () => 'vi', onLangCh
       btn.title = isFast ? t('clock.fastHint') : '';
       btn.classList.toggle('is-active', i === info.index);
       btn.setAttribute('aria-pressed', i === info.index ? 'true' : 'false');
+      if (changed && i === info.index && motionAllowed()) {
+        btn.classList.remove('is-tick');
+        void btn.offsetWidth;
+        btn.classList.add('is-tick');
+        window.clearTimeout(tickTimer);
+        tickTimer = window.setTimeout(() => btn.classList.remove('is-tick'), 260);
+      }
     });
     root.dataset.speed = String(info.factor);
   }
@@ -174,6 +193,7 @@ export function createClockUi({ container, clock, getLang = () => 'vi', onLangCh
   return {
     root,
     destroy() {
+      if (tickTimer) window.clearTimeout(tickTimer);
       if (typeof offTick === 'function') offTick();
       if (typeof offSpeed === 'function') offSpeed();
       if (typeof offLang === 'function') offLang();

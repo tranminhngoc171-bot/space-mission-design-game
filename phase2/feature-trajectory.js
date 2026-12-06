@@ -1,8 +1,8 @@
 /* ============================================================
    phase2/feature-trajectory.js
-   Cửa sổ chọn quy đạo bay cho Giai đoạn 2.
+   Cửa sổ chọn quỹ đạo bay cho Giai đoạn 2.
 
-   Ba lựa chọn quy đạo, mỗi thẻ là một thẻ dọc gồm tên, ba con số
+   Ba lựa chọn quỹ đạo, mỗi thẻ là một thẻ dọc gồm tên, ba con số
    (thời gian bay, delta-v, so sánh với solsRemaining), dòng mô tả
    đánh đổi, nút Chọn/Gỡ và một biểu đồ SVG riêng vẽ hình dạng
    quỹ đạo nhìn từ trên xuống (Mặt Trời ở giữa bên trái).
@@ -37,7 +37,7 @@
        3.600 m/s so với 5.594 m/s của phần chuyển tiếp, đổi lại
        nhanh hơn 79 ngày. Đây là ước tính của nhóm làm game, không
        phải số liệu NASA.
-     - bi_elliptic: 320 ngày, khoảng 4.800 m/s. Suy luận: quy đạo
+     - bi_elliptic: 320 ngày, khoảng 4.800 m/s. Suy luận: quỹ đạo
        hai xung vung tàu ra ngoài quỹ đạo Sao Hỏa rồi quay vào,
        xung thứ nhất nhẹ hơn nhiều so với đốt thẳng tới Sao Hỏa,
        nên tổng cộng dồn thấp hơn Hohmann khoảng 800 m/s. Cái giá
@@ -48,34 +48,44 @@
      - CSS nạp bằng new URL('.', import.meta.url).href
      - không dấu gạch dài trong chuỗi hiển thị
      - song ngữ Việt và Anh, chuỗi giữ trong chính file này
-     - màu lấy từ ../src/css/tokens.css, không hardcode
+     - màu lấy từ ../css/tokens.css, không hardcode
      - SVG thuần viewBox, không Canvas
      - tôn trọng prefers-reduced-motion và html.motion-off
    ============================================================ */
 
 import { REQUIRED_DELTA_V_MS, deltaVLegs } from '../nasa-data.js';
+import { getLang, onLangChange } from '../i18n.js';
 
 const BASE = new URL('.', import.meta.url).href;
 const CSS_URL = new URL('css-trajectory.css', import.meta.url).href;
+
+const TRAJ_ART = {
+  hohmann: new URL('./assets/art/parts/traj_hohmann.webp', import.meta.url).href,
+  fast_transit: new URL('./assets/art/parts/traj_fast.webp', import.meta.url).href,
+  bi_elliptic: new URL('./assets/art/parts/traj_split.webp', import.meta.url).href,
+};
 
 /* ---------- chuỗi song ngữ ---------- */
 
 const T = {
   vi: {
     eyebrow: 'LẬP KẾ HOẠCH BAY',
-    title: 'Chọn quy đạo bay tới Sao Hỏa',
+    title: 'Chọn quỹ đạo bay tới Sao Hỏa',
     titleEn: 'Pick the flight path to Mars',
-    sub: 'Mỗi quy đạo là một cách tiêu nhiên liệu đổi lấy thời gian. Chọn chậm thì rẻ nhưng đồng đội phải chờ lâu hơn.',
+    sub: 'Mỗi quỹ đạo là một cách tiêu nhiên liệu đổi lấy thời gian. Chọn chậm thì rẻ nhưng đồng đội phải chờ lâu hơn.',
     close: 'Đóng cửa sổ',
     pick: 'Chọn',
     picked: 'Gỡ',
     pickedMark: 'Đang chọn',
+    previewMark: 'Xem trước',
+    detailsLabel: 'Chi tiết',
     statDays: 'Thời gian bay',
     statDv: 'Delta-v cộng dồn',
-    statSols: 'So với thời gian đồng đội còn lại',
+    statSols: 'Thời gian đồng đội còn lại',
+    statMargin: 'Đánh giá thời gian',
     solsLeft: '{n} sol còn lại',
-    enough: 'Kip thời gian, còn dư {n} sol',
-    late: 'Bay lâu hơn thời gian đồng đội còn lại {n} sol',
+    enough: 'Kịp thời gian, còn dư {n} sol',
+    late: 'Bay lâu hơn {n} sol so với giới hạn',
     warnLate: 'Đồng đội không chờ được lâu vậy',
     okInTime: 'Tới kịp, còn dư {n} sol',
     noteCompare: 'Con số so sánh lấy từ đồng hồ thời gian của engine: state.solsRemaining.',
@@ -84,7 +94,7 @@ const T = {
     chartEarth: 'TD',
     chartMars: 'SH',
     chartSun: 'MT',
-    chartTitle: 'Hình dạng quy đạo nhìn từ trên xuống',
+    chartTitle: 'Hình dạng quỹ đạo nhìn từ trên xuống',
   },
   en: {
     eyebrow: 'FLIGHT PLANNING',
@@ -95,12 +105,15 @@ const T = {
     pick: 'Select',
     picked: 'Remove',
     pickedMark: 'Selected',
+    previewMark: 'Preview',
+    detailsLabel: 'Details',
     statDays: 'Flight time',
     statDv: 'Additive delta-v',
-    statSols: 'Against the crew time left',
+    statSols: 'Crew time remaining',
+    statMargin: 'Schedule margin',
     solsLeft: '{n} sols left',
     enough: 'In time, {n} sols to spare',
-    late: 'Flies {n} sols longer than the crew has left',
+    late: 'Flies {n} sols longer than crew left',
     warnLate: 'The crew cannot wait that long',
     okInTime: 'Arrives in time, {n} sols to spare',
     noteCompare: 'The comparison reads the engine time gauge: state.solsRemaining.',
@@ -113,17 +126,17 @@ const T = {
   },
 };
 
-/* ---------- ba lựa chọn quy đạo ----------
+/* ---------- ba lựa chọn quỹ đạo ----------
    Con số và cách suy ra đã ghi ở đầu file. days là ngày Trái Đất,
    dvMs là ngân sách cộng dồn đúng để kiểm tra nhiên liệu. */
 
 const TRAJECTORIES = [
   {
     id: 'hohmann',
-    name_vi: 'Quy đạo Hohmann tiết kiệm',
+    name_vi: 'Quỹ đạo Hohmann tiết kiệm',
     name_en: 'Lean Hohmann transfer',
     tradeoff_vi:
-      'Re nhất và chậm nhất của cửa sổ phóng hẹp. Một lần đốt mỗi chặng, tốn ít nhiên liệu nhất, nhưng 258,9 ngày trên đường là rất lâu khi có người đang chờ cứu.',
+      'Rẻ nhất và chậm nhất của cửa sổ phóng hẹp. Một lần đốt mỗi chặng, tốn ít nhiên liệu nhất, nhưng 258,9 ngày trên đường là rất lâu khi có người đang chờ cứu.',
     tradeoff_en:
       'The cheapest and slowest option of the narrow launch window. One burn per leg, the least propellant of any path, but 258.9 days in flight is a long time when people are waiting for rescue.',
     days: 258.9,
@@ -151,7 +164,7 @@ const TRAJECTORIES = [
   },
   {
     id: 'bi_elliptic',
-    name_vi: 'Quy đạo hai xung',
+    name_vi: 'Quỹ đạo hai xung',
     name_en: 'Bi elliptic transfer',
     tradeoff_vi:
       'Rẻ nhất về nhiên liệu nhưng chậm: vung tàu ra ngoài quỹ đạo Sao Hỏa rồi mới quay vào, tiết kiệm khoảng 800 m/s, đổi lại 320 ngày và đồng đội có thể không chờ được.',
@@ -227,6 +240,10 @@ function readMotion() {
 
 function currentLang() {
   try {
+    if (typeof getLang === 'function') {
+      const l = getLang();
+      if (l) return l;
+    }
     const lang = (document.documentElement.getAttribute('lang') || 'vi').toLowerCase();
     return lang.indexOf('vi') === 0 ? 'vi' : 'en';
   } catch {
@@ -461,6 +478,7 @@ export function openTrajectoryModal({ engine, onClose } = {}) {
         </button>
       </header>
       <div class="tj-scroll">
+        <section class="tj-hero" aria-live="polite"></section>
         <div class="tj-cards"></div>
         <p class="tj-note">${esc(t('noteCompare'))}</p>
         <p class="tj-footnote">${esc(t('footNote'))}${legsSummary() ? ' · ' + esc(legsSummary()) : ''}</p>
@@ -469,60 +487,113 @@ export function openTrajectoryModal({ engine, onClose } = {}) {
   `;
   document.body.appendChild(root);
 
+  const heroEl = root.querySelector('.tj-hero');
   const cardsEl = root.querySelector('.tj-cards');
   const solsRemaining = Number(state0 && state0.solsRemaining);
   const hasSols = Number.isFinite(solsRemaining) && solsRemaining > 0;
 
-  /* ---------- dựng ba thẻ ---------- */
-
-  const cardViews = TRAJECTORIES.map((traj) => {
-    const card = document.createElement('article');
-    card.className = 'tj-card';
-    card.dataset.id = traj.id;
-
-    /* Cảnh báo sinh tồn: so thời gian bay với solsRemaining. */
-    let survivalClass = '';
-    let survivalText = '';
-    if (hasSols) {
-      if (traj.days > solsRemaining) {
-        survivalClass = 'is-late';
-        survivalText = t('late').replace('{n}', fmtNum(traj.days - solsRemaining, 0));
-      } else {
-        survivalClass = 'is-in-time';
-        survivalText = t('enough').replace('{n}', fmtNum(solsRemaining - traj.days, 0));
-      }
+  function survivalOf(traj) {
+    if (!hasSols) return { cls: '', text: '...' };
+    if (traj.days > solsRemaining) {
+      return { cls: 'is-late', text: t('late').replace('{n}', fmtNum(traj.days - solsRemaining, 0)) };
     }
+    return { cls: 'is-in-time', text: t('enough').replace('{n}', fmtNum(solsRemaining - traj.days, 0)) };
+  }
 
+  function renderHero() {
+    if (!heroEl) return;
+    const traj = TRAJECTORIES.find((x) => x.id === pickedId) || TRAJECTORIES[0];
+    const on = pickedId === traj.id;
+    const surv = survivalOf(traj);
     const dv = fmtNum(traj.dvMs, 0);
-    card.innerHTML = `
-      <div class="tj-card-head">
-        <h3 class="tj-name"><span class="tj-name-vi">${esc(traj.name_vi)}</span>
-            <em class="tj-name-en">${esc(traj.name_en)}</em></h3>
-        <button type="button" class="tj-pick" data-act="pick" data-id="${esc(traj.id)}">
-          <span class="tj-pick-txt"></span>
-        </button>
+    const artUrl = TRAJ_ART[traj.id] || TRAJ_ART.hohmann;
+    const trajName = lang === 'en' ? traj.name_en : traj.name_vi;
+    const trajAltName = lang === 'en' ? traj.name_vi : traj.name_en;
+    const trade = lang === 'en' ? traj.tradeoff_en : traj.tradeoff_vi;
+    const dvNote = lang === 'en' ? traj.dvNote_en : traj.dvNote_vi;
+
+    heroEl.innerHTML = `
+      <div class="tj-hero-media">
+        <img class="tj-hero-img" src="${artUrl}" alt="" width="384" height="384" loading="lazy" decoding="async">
+        <div class="tj-hero-fb" aria-hidden="true">${chartSvg(traj, t)}</div>
+        <div class="tj-hero-scrim" aria-hidden="true"></div>
+        <span class="tj-hero-badge mono ${on ? 'is-on' : ''}">${esc(on ? t('pickedMark') : t('previewMark'))}</span>
+        ${hasSols ? `<span class="tj-hero-surv mono ${surv.cls}">${esc(surv.text)}</span>` : ''}
+        <div class="tj-hero-ov">
+          <p class="tj-hero-sub mono">${esc(trajAltName)}</p>
+          <h3 class="tj-hero-name">${esc(trajName)}</h3>
+        </div>
       </div>
-      <dl class="tj-stats">
+      <dl class="tj-stats tj-hero-specs">
         <div class="tj-stat"><dt>${esc(t('statDays'))}</dt><dd class="mono">${fmtNum(traj.days, 1)}</dd></div>
         <div class="tj-stat"><dt>${esc(t('statDv'))}</dt><dd class="mono">${dv} m/s</dd></div>
-        <div class="tj-stat tj-stat-sols"><dt>${esc(t('statSols'))}</dt>
-          <dd class="mono ${survivalClass}">${hasSols ? fill(t('solsLeft'), { n: fmtNum(solsRemaining, 0) }) : '...'}</dd></div>
+        <div class="tj-stat"><dt>${esc(t('statSols'))}</dt><dd class="mono ${surv.cls}">${hasSols ? fill(t('solsLeft'), { n: fmtNum(solsRemaining, 0) }) : '...'}</dd></div>
+        <div class="tj-stat"><dt>${esc(t('statMargin'))}</dt><dd class="${surv.cls}">${esc(surv.text)}</dd></div>
       </dl>
-      <p class="tj-survival ${survivalClass}" role="status">${esc(survivalText)}</p>
-      <p class="tj-trade"><span class="tj-lang mono">VI</span><span class="tj-txt">${esc(traj.tradeoff_vi)}</span></p>
-      <p class="tj-trade tj-trade-en"><span class="tj-lang mono">EN</span><span class="tj-txt">${esc(traj.tradeoff_en)}</span></p>
-      <p class="tj-dvnote">${esc(lang === 'en' ? traj.dvNote_en : traj.dvNote_vi)}</p>
-      <div class="tj-chart-wrap">${chartSvg(traj, t)}</div>
-      <p class="tj-caption mono">${fill(t('chartCaption'), { d: fmtNum(traj.days, 1), v: dv })}</p>
+      <details class="tj-details">
+        <summary class="tj-details-sum">${esc(t('detailsLabel'))}</summary>
+        <div class="tj-details-body">
+          <p class="tj-trade">${esc(trade)}</p>
+          <p class="tj-dvnote">${esc(dvNote)}</p>
+          <div class="tj-chart-wrap">${chartSvg(traj, t)}</div>
+          <p class="tj-caption mono">${fill(t('chartCaption'), { d: fmtNum(traj.days, 1), v: dv })}</p>
+        </div>
+      </details>
     `;
-    cardsEl.appendChild(card);
+  }
 
-    return { traj, card, pickBtn: card.querySelector('.tj-pick') };
-  });
+  /* ---------- dựng ba thẻ ---------- */
+
+  let cardViews = [];
+
+  function buildCards() {
+    cardsEl.innerHTML = '';
+    cardViews = TRAJECTORIES.map((traj) => {
+      const card = document.createElement('article');
+      card.className = 'tj-card';
+      card.dataset.id = traj.id;
+
+      const surv = survivalOf(traj);
+      const dv = fmtNum(traj.dvMs, 0);
+      const artUrl = TRAJ_ART[traj.id] || TRAJ_ART.hohmann;
+      const trajName = lang === 'en' ? traj.name_en : traj.name_vi;
+
+      card.innerHTML = `
+        <div class="tj-card-art">
+          <img class="tj-card-img" src="${artUrl}" alt="" width="384" height="384" loading="lazy" decoding="async">
+          <div class="tj-card-fb" aria-hidden="true">${chartSvg(traj, t)}</div>
+          <div class="tj-card-scrim" aria-hidden="true"></div>
+          <span class="tj-card-days mono">${fmtNum(traj.days, 1)} d</span>
+        </div>
+        <div class="tj-card-body">
+          <h3 class="tj-name"><span class="tj-name-vi">${esc(trajName)}</span></h3>
+          <dl class="tj-card-specs">
+            <div class="tj-stat"><dt>${esc(t('statDays'))}</dt><dd class="mono">${fmtNum(traj.days, 1)}</dd></div>
+            <div class="tj-stat"><dt>${esc(t('statDv'))}</dt><dd class="mono">${dv} m/s</dd></div>
+          </dl>
+          <p class="tj-survival ${surv.cls}" role="status">${esc(surv.text)}</p>
+          <details class="tj-details tj-card-details">
+            <summary class="tj-details-sum">${esc(t('detailsLabel'))}</summary>
+            <div class="tj-details-body">
+              <p class="tj-trade">${esc(lang === 'en' ? traj.tradeoff_en : traj.tradeoff_vi)}</p>
+              <p class="tj-dvnote">${esc(lang === 'en' ? traj.dvNote_en : traj.dvNote_vi)}</p>
+            </div>
+          </details>
+          <button type="button" class="tj-pick" data-act="pick" data-id="${esc(traj.id)}">
+            <span class="tj-pick-txt"></span>
+          </button>
+        </div>
+      `;
+      cardsEl.appendChild(card);
+
+      return { traj, card, pickBtn: card.querySelector('.tj-pick') };
+    });
+  }
 
   /* ---------- vẽ trạng thái chọn ---------- */
 
   function paint() {
+    renderHero();
     for (const v of cardViews) {
       const on = pickedId === v.traj.id;
       v.card.classList.toggle('is-picked', on);
@@ -531,6 +602,8 @@ export function openTrajectoryModal({ engine, onClose } = {}) {
       v.pickBtn.querySelector('.tj-pick-txt').textContent = on ? t('picked') : t('pick');
     }
   }
+
+  buildCards();
 
   /* ---------- chọn: gọi engine trong try/catch ----------
      Engine có thể chưa hỗ trợ nhóm trajectory, vẫn gọi và ghi rõ
@@ -567,6 +640,7 @@ export function openTrajectoryModal({ engine, onClose } = {}) {
     if (destroyed) return;
     destroyed = true;
     document.removeEventListener('keydown', onKey, true);
+    if (unsubLang) unsubLang();
     root.classList.add('is-closing');
     if (typeof onClose === 'function') {
       try {
@@ -622,9 +696,38 @@ export function openTrajectoryModal({ engine, onClose } = {}) {
     }
   }
 
+  root.addEventListener('error', (ev) => {
+    const img = ev.target;
+    if (!img || !img.classList) return;
+    if (img.classList.contains('tj-hero-img')) {
+      const box = img.closest('.tj-hero-media');
+      if (box) box.classList.add('no-art');
+    } else if (img.classList.contains('tj-card-img')) {
+      const box = img.closest('.tj-card-art');
+      if (box) box.classList.add('no-art');
+    }
+  }, true);
+
   root.addEventListener('click', (ev) => {
     if (ev.target.closest('[data-close]')) close();
   });
+
+  let unsubLang = null;
+  if (typeof onLangChange === 'function') {
+    unsubLang = onLangChange((nextLang) => {
+      lang = nextLang || currentLang();
+      if (!destroyed) {
+        root.querySelector('.tj-eyebrow').textContent = t('eyebrow');
+        root.querySelector('.tj-title').textContent = t('title');
+        root.querySelector('.tj-sub').textContent = t('sub');
+        root.querySelector('.tj-x').setAttribute('aria-label', t('close'));
+        root.querySelector('.tj-note').textContent = t('noteCompare');
+        root.querySelector('.tj-footnote').textContent = t('footNote') + (legsSummary() ? ' · ' + legsSummary() : '');
+        buildCards();
+        paint();
+      }
+    });
+  }
 
   document.addEventListener('keydown', onKey, true);
 

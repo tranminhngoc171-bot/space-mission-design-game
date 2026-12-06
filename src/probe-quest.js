@@ -126,6 +126,8 @@ export function showProbeNotice({ onGo, onLater } = {}) {
           <div class="probe-art-dish"></div>
           <div class="probe-art-base"></div>
         </div>
+        <img class="probe-art-img" src="${BASE_URL}assets/art/banners/probe-wreck-banner.webp" alt="" decoding="async">
+        <div class="probe-art-scrim"></div>
       </div>
       <div class="probe-body">
         <p class="probe-kicker mono">${t('probe.kicker')}</p>

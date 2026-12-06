@@ -82,6 +82,14 @@
     transparent 1px 3px
   );
   opacity: .5;
+  animation: clock-phosphor var(--clock-dur-flicker, 5.5s) ease-in-out infinite;
+}
+
+@keyframes clock-phosphor {
+  0%, 100% { opacity: .48; }
+  48%      { opacity: .52; }
+  50%      { opacity: .40; }
+  52%      { opacity: .53; }
 }
 
 .clock-sol {
@@ -251,6 +259,16 @@
   color: #F59E0B;
 }
 
+.clock-speed-btn.is-tick {
+  animation: clock-speed-tick var(--clock-dur-tick, .22s) var(--st-ease-out, ease-out);
+}
+
+@keyframes clock-speed-tick {
+  0%   { transform: scale(1); }
+  45%  { transform: scale(1.07); }
+  100% { transform: scale(1); }
+}
+
 /* ---------- màn hẹp ---------- */
 
 @media (max-width: 720px) {
@@ -267,7 +285,16 @@
 @media (prefers-reduced-motion: reduce) {
   .clock-orb { transition: none; }
   .clock-progress-fill { transition: none; }
+  .clock-speed-btn { transition: none; }
+  .clock-lcd::after { animation: none; }
+  .clock-speed-btn.is-tick { animation: none; }
 }
+
+html.motion-off .clock-orb { transition: none; }
+html.motion-off .clock-progress-fill { transition: none; }
+html.motion-off .clock-speed-btn { transition: none; }
+html.motion-off .clock-lcd::after { animation: none; }
+html.motion-off .clock-speed-btn.is-tick { animation: none; }
 
 
 /* ---------- màn hẹp: xếp ngang, không xuống dòng ---------- */

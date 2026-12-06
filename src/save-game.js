@@ -44,6 +44,41 @@ export const SAVE_KEYS = [
    không được kéo lựa chọn của họ về như cũ. */
 const PREF_KEYS = ['smdg.settings', 'smdg.lang', 'smdg.fullscreen'];
 
+/* Các khoá tuỳ chọn / thành tựu giữ lại khi xoá tiến trình chơi. */
+const KEEP_KEYS_ON_RESET = new Set([
+  'smdg.settings',
+  'smdg.lang',
+  'smdg.fullscreen',
+  'smdg.endings',
+  'smdg.daily',
+  'smdg.devUnlocked',
+]);
+
+/* Danh sách dự phòng cho môi trường giả lập localStorage không có .key(). */
+const GAMEPLAY_RESET_KEYS = [
+  SAVE_KEY,
+  'smdg.playerName',
+  'smdg.stage1Done',
+  'smdg.prologueDone',
+  'smdg.stats',
+  'smdg.explore',
+  'smdg.farm',
+  'smdg.lastFlight',
+  'smdg.signal',
+  'smdg.missionLogDone',
+  'smdg.missionLogOpened',
+  'smdg.mlSeen.lifesupport',
+  'smdg.mlSeen.comms',
+  'smdg.missionLogIntro',
+  'smdg.probeQuest',
+  'smdg.repairs',
+  'smdg.tutorialsSeen',
+  'smdg.hud.logCollapsed',
+  'smdg.commsPackets',
+  'smdg.dailySeed',
+  'smdg.clock',
+];
+
 const MINUTE_PER_DAY = 1440;
 const AUTOSAVE_DELAY = 800;
 
@@ -265,11 +300,30 @@ export function applySave(save) {
   return ok;
 }
 
-/** Xoá bản lưu lẫn chín khoá cũ, rồi chặn mọi lần ghi sau đó. */
-export function clearSave() {
-  muted = true;
-  removeKey(SAVE_KEY);
-  for (const key of SAVE_KEYS) removeKey(key);
+/** Xoá toàn bộ khoá tiến trình `smdg.*` (giữ lại cài đặt, ngôn ngữ,
+ *  toàn màn hình, thành tựu, chuỗi ngày và cờ dev). */
+export function clearSave({ mute = true } = {}) {
+  muted = !!mute;
+  if (autoTimer) {
+    clearTimeout(autoTimer);
+    autoTimer = null;
+  }
+  try {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('smdg.') && !KEEP_KEYS_ON_RESET.has(k)) {
+        keys.push(k);
+      }
+    }
+    for (const k of keys) removeKey(k);
+  } catch { /* bỏ qua nếu môi trường chặn localStorage.key */ }
+  for (const key of SAVE_KEYS) {
+    if (!KEEP_KEYS_ON_RESET.has(key)) removeKey(key);
+  }
+  for (const key of GAMEPLAY_RESET_KEYS) {
+    if (!KEEP_KEYS_ON_RESET.has(key)) removeKey(key);
+  }
   liveClock = null;
   pendingClock = null;
   return true;
@@ -352,7 +406,9 @@ function hasBaseHost() {
 }
 
 function hasChildScreen() {
-  return !!document.querySelector('.farm-overlay, .exp-screen, .craft-screen, .radio-screen');
+  return !!document.querySelector(
+    '.farm-overlay, .exp-screen, .craft-screen, .radio-screen, .base-ls, .comms-root, .repair-root, .probe-root'
+  );
 }
 
 function scanMilestones() {

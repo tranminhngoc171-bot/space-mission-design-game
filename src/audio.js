@@ -20,8 +20,17 @@ import { getSettings, onSettingsChange } from './settings.js';
    file này nên new URL('.', ...) luôn ra đúng thư mục chứa nó. */
 const BASE = new URL('.', import.meta.url).href;
 
+const probe = typeof Audio !== 'undefined' ? new Audio() : null;
+const MUSIC_EXT = probe && probe.canPlayType && probe.canPlayType('audio/ogg; codecs="opus"') ? 'ogg' : 'mp3';
+
+const TRACKS = {
+  theme: BASE + 'assets/audio/music/theme.' + MUSIC_EXT,
+  mars: BASE + 'assets/audio/music/mars.' + MUSIC_EXT,
+  tension: BASE + 'assets/audio/music/tension.' + MUSIC_EXT,
+};
+
 const SRC = {
-  music: BASE + 'assets/audio/ambient.mp3',
+  music: TRACKS.theme,
   click: BASE + 'assets/audio/click.mp3',
 };
 
@@ -29,6 +38,9 @@ let musicEl = null;
 let clickEl = null;
 let unlocked = false;
 let lastClick = 0;
+let currentTrack = 'theme';
+let fadeRaf = 0;
+let fadeGain = 1;
 
 /* Trả về trạng thái đã mở khoá âm thanh sau tương tác đầu của người dùng. */
 export function isAudioUnlocked() {
@@ -72,7 +84,7 @@ export function sync() {
   if (!musicEl) return;
   const s = getSettings();
 
-  musicEl.volume = vol() * musicScale;
+  musicEl.volume = vol() * musicScale * fadeGain;
   if (clickEl) clickEl.volume = Math.min(1, vol() * 0.9);
 
   const wantMusic = s.music && unlocked;
@@ -81,6 +93,67 @@ export function sync() {
   } else if (!wantMusic && !musicEl.paused) {
     musicEl.pause();
   }
+}
+
+/* Chuyển bài nhạc nền theo màn chơi (theme | mars | tension) với crossfade mượt. */
+export function getMusicTrack() {
+  return currentTrack;
+}
+
+export function setMusicTrack(name, { fadeMs = 700 } = {}) {
+  if (!TRACKS[name] || name === currentTrack) return;
+  currentTrack = name;
+  if (!musicEl) return;
+
+  const targetSrc = TRACKS[name];
+  const reduceMotion = typeof document !== 'undefined'
+    && (document.documentElement.classList.contains('motion-off')
+      || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
+
+  const switchNow = () => {
+    fadeGain = 1;
+    musicEl.src = targetSrc;
+    musicEl.load();
+    sync();
+  };
+
+  if (reduceMotion || fadeMs <= 0 || !unlocked || !getSettings().music || musicEl.paused) {
+    if (fadeRaf) cancelAnimationFrame(fadeRaf);
+    switchNow();
+    return;
+  }
+
+  if (fadeRaf) cancelAnimationFrame(fadeRaf);
+  const half = Math.max(120, fadeMs / 2);
+  const t0 = performance.now();
+  let switched = false;
+
+  const tick = (now) => {
+    const elapsed = now - t0;
+    if (!switched) {
+      fadeGain = Math.max(0, 1 - elapsed / half);
+      musicEl.volume = vol() * musicScale * fadeGain;
+      if (elapsed >= half) {
+        switched = true;
+        musicEl.src = targetSrc;
+        musicEl.load();
+        musicEl.play().catch(() => {});
+      }
+      fadeRaf = requestAnimationFrame(tick);
+    } else {
+      const inElapsed = elapsed - half;
+      fadeGain = Math.min(1, inElapsed / half);
+      musicEl.volume = vol() * musicScale * fadeGain;
+      if (inElapsed < half) {
+        fadeRaf = requestAnimationFrame(tick);
+      } else {
+        fadeGain = 1;
+        fadeRaf = 0;
+        sync();
+      }
+    }
+  };
+  fadeRaf = requestAnimationFrame(tick);
 }
 
 /* Gọi ở mỗi lần bấm nút hợp lệ. Chặn phát dồn khi bấm nhanh. */
@@ -111,10 +184,10 @@ export function clampMusicVolume(scale) {
   if (!Number.isFinite(s) || s < 0 || s > 1) return () => {};
   const prev = musicScale;
   musicScale = s;
-  if (musicEl) musicEl.volume = vol() * musicScale;
+  if (musicEl) musicEl.volume = vol() * musicScale * fadeGain;
   return () => {
     musicScale = prev;
-    if (musicEl) musicEl.volume = vol() * musicScale;
+    if (musicEl) musicEl.volume = vol() * musicScale * fadeGain;
   };
 }
 

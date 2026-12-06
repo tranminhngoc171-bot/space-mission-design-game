@@ -3,27 +3,28 @@
    Màn bay, truyền lệnh, hạ cánh và bảng tổng kết sứ mệnh.
 
    Bốn phần xếp dọc, mỗi lúc chỉ một phần hiện. Phần 1 nhúng bản đồ
-   quỹ đạo của src/mission-viz.js kèm dải số liệu riêng. Phần 2 là
+   quỹ đạo của mission-viz.js kèm dải số liệu riêng. Phần 2 là
    đường sóng lệnh SVG. Phần 3 là khung vẽ hạ cánh và ba thẻ mốc.
    Phần 4 là bảng so sánh.
 
-   Mọi màu lấy từ src/css/tokens.css. Không khai báo màu mới, chỉ
+   Mọi màu lấy từ ../css/tokens.css. Không khai báo màu mới, chỉ
    vài sắc độ trong suốt dẫn xuất từ biến gốc bằng color-mix.
    ============================================================ */
 
 .exv {
   display: flex;
   flex-direction: column;
-  gap: var(--st-gap-md);
+  gap: var(--st-gap-sm);
 
   box-sizing: border-box;
   width: 100%;
-  padding: var(--st-gap-md);
+  padding: var(--st-gap-sm);
   /* Nền khung ngoài để hở cho ảnh trời sao của .p2-root lộ qua: trước đây
      màu đặc ở đây che mất nền chung, làm cả màn thành một tấm phẳng. */
   background: color-mix(in srgb, var(--bg-deep) 74%, transparent);
   border: 1px solid var(--line);
   border-radius: var(--st-radius-lg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   color: var(--tx);
   font-family: var(--st-font-body);
   font-variant-numeric: tabular-nums;
@@ -45,7 +46,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--st-gap-sm);
-  padding-bottom: var(--st-gap-sm);
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--line-hair);
 }
 
@@ -124,12 +125,16 @@
   border: 1px solid var(--line);
   border-radius: var(--st-radius);
   background: var(--bg-panel);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
   font-family: var(--st-font-mono);
   font-size: .75rem;
   letter-spacing: .06em;
   text-transform: uppercase;
   color: var(--tx-dim);
   white-space: nowrap;
+  transition: border-color var(--st-dur-fast) var(--st-ease-out),
+              color var(--st-dur-fast) var(--st-ease-out),
+              background-color var(--st-dur-fast) var(--st-ease-out);
 }
 
 .exv-chip i {
@@ -195,6 +200,34 @@
   background: transparent;
   border: 0;
   border-radius: 0;
+  gap: var(--st-gap-sm);
+}
+
+.exv-viz-host .mviz-main {
+  gap: var(--st-gap-xs);
+}
+
+.exv-viz-host .mviz-head {
+  padding-bottom: 6px;
+}
+
+/* Chỉ hiển thị ngôn ngữ đang chọn trong bản đồ quỹ đạo */
+.exv-viz-host .mviz-title-vi:not(.is-primary),
+.exv-viz-host .mviz-title-en:not(.is-primary),
+.exv-viz-host .mviz-key-vi:not(.is-primary),
+.exv-viz-host .mviz-key-en:not(.is-primary),
+.exv-viz-host .mviz-l-vi:not(.is-primary),
+.exv-viz-host .mviz-l-en:not(.is-primary),
+.exv-viz-host .mviz-tcm-name em,
+.exv-viz-host .mviz-tip-name-en {
+  display: none;
+}
+
+/* Giữ đơn vị km đi liền với số liệu, không rơi xuống dòng lẻ */
+.exv-viz-host .mviz-sub-line {
+  justify-content: flex-start;
+  gap: 6px;
+  flex-wrap: nowrap;
 }
 
 /* ---------- ẢNH NỀN BẢN ĐỒ QUỸ ĐẠO ----------
@@ -236,12 +269,13 @@
 
 .exv-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr);
   gap: 8px;
-  padding: 10px;
+  padding: 8px 10px;
   background: color-mix(in srgb, var(--bg-panel) 88%, transparent);
   border: 1px solid var(--line);
   border-radius: var(--st-radius);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
@@ -249,9 +283,9 @@
 .exv-strip-block {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
-  padding: 6px 10px;
+  padding: 4px 8px;
   border-left: 2px solid var(--line-hair);
 }
 
@@ -308,6 +342,13 @@
   align-items: baseline;
   gap: 5px;
   min-width: 0;
+}
+
+.exv-strip-km {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 .exv-strip-v b {
@@ -416,6 +457,7 @@
   background: var(--bg-panel);
   border: 1px solid var(--line);
   border-radius: var(--st-radius);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .exv-cmd-visual {
@@ -739,6 +781,9 @@
   background: color-mix(in srgb, var(--bg-void) 82%, transparent);
   border: 1px solid var(--line);
   border-radius: var(--st-radius);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 4px 14px color-mix(in srgb, var(--bg-void) 55%, transparent);
   backdrop-filter: blur(2px);
 }
 
@@ -800,11 +845,13 @@
   gap: 6px 10px;
   padding: 10px 12px;
   background: var(--bg-panel);
-  border: 1px solid var(--line-hair);
-  border-left: 3px solid var(--line-hair);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line-strong);
   border-radius: var(--st-radius);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   transition: border-color var(--st-dur-move) var(--st-ease-out),
-              background var(--st-dur-move) var(--st-ease-out);
+              background var(--st-dur-move) var(--st-ease-out),
+              box-shadow var(--st-dur-move) var(--st-ease-out);
 }
 
 .exv-stage-no {
@@ -867,8 +914,12 @@
 }
 
 .exv-stage.is-running {
+  border-color: color-mix(in srgb, var(--amber) 45%, var(--line));
   border-left-color: var(--amber);
-  background: color-mix(in srgb, var(--amber) 7%, var(--bg-panel));
+  background: color-mix(in srgb, var(--amber) 8%, var(--bg-panel));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 0 18px color-mix(in srgb, var(--amber) 12%, transparent);
 }
 
 .exv-stage.is-running .exv-stage-no {
@@ -882,7 +933,8 @@
 }
 
 .exv-stage.is-done {
-  border-left-color: color-mix(in srgb, var(--ok) 60%, transparent);
+  border-color: color-mix(in srgb, var(--ok) 36%, var(--line));
+  border-left-color: var(--ok);
 }
 
 .exv-stage.is-done .exv-stage-no {
@@ -949,6 +1001,7 @@
   background: var(--bg-panel);
   border: 1px solid var(--line);
   border-radius: var(--st-radius);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   overflow: hidden;
 }
 
@@ -1087,11 +1140,49 @@
   }
 
   .exv-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .exv-strip-block.is-prog {
     grid-column: 1 / -1;
+    border-left: 0;
+    border-top: 1px solid var(--line-hair);
+    padding-top: 8px;
+  }
+}
+
+@media (max-width: 980px) {
+  .exv-viz-host .mviz-side-block[data-l="clock"] {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 900px) {
+  .p2-stage {
+    scroll-padding-top: 12px;
+  }
+
+  .p2-stage-inner {
+    justify-content: flex-start;
+    align-items: stretch;
+    padding-top: 12px;
+    scroll-padding-top: 12px;
+  }
+
+  .exv {
+    margin-top: 0;
+  }
+
+  .exv-head {
+    padding-top: 2px;
+  }
+
+  .exv-wave {
+    max-height: 170px;
+  }
+
+  .exv-viz-host .mviz-stage {
+    min-height: 180px;
   }
 }
 
@@ -1210,11 +1301,11 @@
   }
 
   .exv-td-nasa::before {
-    content: 'THAM CHIẾU';
+    content: attr(data-label);
   }
 
   .exv-td-player::before {
-    content: 'THIẾT KẾ';
+    content: attr(data-label);
   }
 
   .exv-tr.is-verdict td {
@@ -1236,6 +1327,7 @@
   .exv-bar-fill,
   .exv-cmd-progress span,
   .exv-stage,
+  .exv-chip,
   .exv-btn {
     transition: none !important;
   }
@@ -1248,6 +1340,7 @@
 html.motion-off .exv-bar-fill,
 html.motion-off .exv-cmd-progress span,
 html.motion-off .exv-stage,
+html.motion-off .exv-chip,
 html.motion-off .exv-btn {
   transition: none !important;
 }
@@ -1427,4 +1520,321 @@ html.motion-off .exv-sum-head::before {
 /* Nut bi vo hieu hoa doc duoc hon: .45 -> .62 */
 .exv-btn-ghost:disabled {
   opacity: .62;
+}
+
+/* ============================================================
+   WIDESCREEN SPACECRAFT BRIDGE COCKPIT (BƯỚC 4: BAY & HẠ CÁNH)
+   Gỡ viền hộp bọc ngoài để bản đồ liên hành tinh, hội đồng phi
+   hành đoàn và khung hạ cánh EDL mở rộng toàn màn buồng lái.
+   ============================================================ */
+
+.exv {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 8px clamp(12px, 1.8vw, 24px);
+}
+
+.exv-head {
+  padding: 6px 14px;
+  border: 1px solid color-mix(in srgb, var(--cyan) 28%, var(--line));
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%, 0 10px);
+  background: rgba(7, 11, 18, .78);
+  backdrop-filter: blur(8px);
+}
+
+.exv-title-en,
+.exv-tag-en,
+.exv-tag-sep {
+  display: none;
+}
+
+.exv-chip {
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+
+/* ============================================================
+   UNIFIED EDL LAYOUT, TIMING MINIGAME & DEEP-SPACE COMMS TICKER
+   ============================================================ */
+
+.exv-scene-host {
+  position: relative;
+  min-width: 0;
+}
+
+/* 1. Dải tín hiệu vô tuyến không gian sâu trong giai đoạn Bay (Cruise) */
+.exv-chatter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 5px 12px;
+  border: 1px solid color-mix(in srgb, var(--cyan) 28%, var(--line));
+  border-left: 3px solid var(--cyan);
+  border-radius: var(--st-radius);
+  background: color-mix(in srgb, var(--bg-panel) 84%, transparent);
+  font-size: max(12px, .78rem);
+  line-height: 1.35;
+  color: var(--tx);
+  overflow: hidden;
+  transition: opacity var(--st-dur-move) var(--st-ease-out);
+}
+
+.exv-chatter.is-swapping {
+  opacity: .35;
+}
+
+.exv-chatter-dot {
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+  animation: exv-chatter-pulse 2.2s var(--st-ease-in-out) infinite;
+}
+
+@keyframes exv-chatter-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .35; }
+}
+
+.exv-chatter-tag {
+  flex: 0 0 auto;
+  font-family: var(--st-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: var(--amber);
+  white-space: nowrap;
+}
+
+.exv-chatter-msg {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 2. Thống nhất bố cục EDL: ẩn hộp dù tĩnh trùng lặp, xếp ngang 3 thẻ mốc */
+.exv.has-edl-scene .exv-edl-stage-wrap,
+.exv:has(.edlsc) .exv-edl-stage-wrap {
+  display: none !important;
+}
+
+.exv.has-edl-scene .exv-edl-head,
+.exv:has(.edlsc) .exv-edl-head {
+  gap: 4px 12px;
+}
+
+.exv.has-edl-scene .exv-edl-sub,
+.exv:has(.edlsc) .exv-edl-sub {
+  margin: 0;
+}
+
+.exv.has-edl-scene .exv-edl-body,
+.exv:has(.edlsc) .exv-edl-body {
+  display: block;
+}
+
+.exv.has-edl-scene .exv-stages,
+.exv:has(.edlsc) .exv-stages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+
+.exv.has-edl-scene .exv-stage,
+.exv:has(.edlsc) .exv-stage {
+  align-content: space-between;
+  padding: 9px 11px;
+  gap: 4px 9px;
+}
+
+.exv-stage.is-synced {
+  border-color: color-mix(in srgb, var(--ok) 56%, var(--line));
+  border-left-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 10%, var(--bg-panel));
+}
+
+.exv-stage.is-synced .exv-stage-no {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 22%, transparent);
+  color: var(--ok);
+}
+
+.exv-stage.is-synced .exv-stage-state {
+  color: var(--ok);
+}
+
+/* 3. Nút tương tác canh nhịp "7 Phút Kinh Hoàng" nổi giữa đáy khung EDL */
+.exv-edl-qte {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  z-index: 6;
+  transform: translateX(-50%);
+  width: min(390px, calc(100% - 28px));
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.exv-edl-qte[hidden],
+.exv-qte-btn[hidden],
+.exv-qte-badge[hidden] {
+  display: none !important;
+}
+
+.exv-qte-btn {
+  pointer-events: auto;
+  appearance: none;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 16px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--amber);
+  border-radius: var(--st-radius-lg);
+  background: color-mix(in srgb, var(--bg-void) 88%, var(--bg-panel));
+  color: var(--tx-bright);
+  font-family: "Inter", "Barlow Condensed", var(--st-font-body), system-ui, sans-serif;
+  cursor: pointer;
+  box-shadow:
+    0 0 0 1px var(--amber-glow),
+    0 8px 24px rgba(0, 0, 0, .72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  transition: transform var(--st-dur-fast) var(--st-ease-out),
+              background var(--st-dur-fast) var(--st-ease-out),
+              border-color var(--st-dur-fast) var(--st-ease-out);
+}
+
+.exv-qte-btn:hover,
+.exv-qte-btn:focus-visible {
+  background: color-mix(in srgb, var(--amber) 18%, var(--bg-void));
+  border-color: var(--tx-bright);
+  outline: none;
+}
+
+.exv-qte-btn:focus-visible {
+  box-shadow: 0 0 0 2px var(--bg-void), 0 0 0 4px var(--cyan);
+}
+
+.exv-qte-label {
+  font-size: max(13px, .86rem);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.exv-qte-track {
+  position: relative;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg-inset);
+  border: 1px solid var(--line-strong);
+  overflow: hidden;
+}
+
+.exv-qte-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 28%;
+  width: 44%;
+  background: color-mix(in srgb, var(--ok) 48%, transparent);
+  border-left: 1px solid var(--ok);
+  border-right: 1px solid var(--ok);
+}
+
+.exv-qte-cursor {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: 0;
+  width: 8px;
+  margin-left: -4px;
+  border-radius: 999px;
+  background: var(--tx-bright);
+  box-shadow: 0 0 8px var(--amber);
+}
+
+.exv-qte-badge {
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 6px 16px;
+  border-radius: var(--st-radius-lg);
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--bg-void) 90%, transparent);
+  font-family: "Inter", "Barlow Condensed", var(--st-font-body), system-ui, sans-serif;
+  font-size: max(12px, .82rem);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .68);
+}
+
+.exv-qte-badge.is-perfect {
+  border-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 18%, var(--bg-void));
+  color: var(--ok);
+  box-shadow: 0 0 18px var(--ok-glow), 0 6px 20px rgba(0, 0, 0, .68);
+}
+
+.exv-qte-badge.is-auto {
+  border-color: color-mix(in srgb, var(--cyan) 55%, var(--line));
+  background: color-mix(in srgb, var(--cyan) 12%, var(--bg-void));
+  color: var(--cyan);
+}
+
+@media (max-width: 720px) {
+  .exv.has-edl-scene .exv-stages,
+  .exv:has(.edlsc) .exv-stages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .exv-chatter {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+
+  .exv-chatter-msg {
+    flex-basis: 100%;
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exv-chatter,
+  .exv-qte-btn {
+    transition: none !important;
+  }
+
+  .exv-chatter-dot {
+    animation: none !important;
+  }
+}
+
+html.motion-off .exv-chatter,
+html.motion-off .exv-qte-btn {
+  transition: none !important;
+}
+
+html.motion-off .exv-chatter-dot {
+  animation: none !important;
 }

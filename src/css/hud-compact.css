@@ -74,19 +74,14 @@
   right: 0;
 
   display: grid;
-  /* Ba cột: hai bên co theo nội dung, giữa nhận phần còn lại. Trước đây
-     hai cột bên đều là 1fr nên cột trái phình theo bốn thanh chỉ số, đẩy
-     đồng hồ lệch khỏi tâm và ép cột phải vào sát mép, gây chồng lấn. */
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* Ba cột: hai bên co theo nội dung, giữa giữ tối thiểu bằng cụm đồng hồ + tốc độ
+     để nút Chờ nhanh không bao giờ tràn sang đè lên chỉ số Điện ở cột phải. */
+  grid-template-columns: auto minmax(334px, 1fr) auto;
   align-items: center;
-  /* Một thang khoảng cách duy nhất: 12px giữa ba cụm. Trước đây mỗi cụm
-     tự đặt gap riêng nên nhịp thị giác không đều. */
-  column-gap: 12px;
+  column-gap: 10px;
 
-  /* 76px đủ cho hai tầng (đồng hồ + dòng nhiệm vụ). Thanh cũ cao 66px,
-     phải nhồi ba tầng vào một chỗ nên mới chồng nhau. */
   min-height: 76px;
-  padding: 8px 16px;
+  padding: 8px 14px;
 
   border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
   background:
@@ -118,15 +113,16 @@
 /* Ba cụm trên một hàng. Mỗi cụm là flex, canh giữa theo trục dọc để
    tâm của cả ba nằm trên một đường ngang. */
 .hud2-left {
+  flex: 0 0 auto;
   gap: 10px;
   justify-content: flex-start;
   align-items: center;
 }
 
 .hud2-center {
-  /* Cột giữa là phần co giãn duy nhất trên thanh. min-width: 0 để nội
-     dung dài không đẩy nó rộng ra và tràn sang hai cột bên. */
   min-width: 0;
+  width: 100%;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -135,11 +131,8 @@
 }
 
 .hud2-right {
-  /* Hai loai noi dung khac chuc nang nam chung mot cum: chi so tram (doc)
-     va bon nut (bam). Gap noi bo 5px, con khoang cach giua hai nhom do
-     .hud2-tools-group lo. Truoc day tat ca deu 8px nen mat khong co tin
-     hieu nao de phan nhom, phai quet lai tu dau dai moi lan tim nut. */
-  gap: 14px;
+  flex: 0 0 auto;
+  gap: 10px;
   justify-content: flex-end;
   align-items: center;
   min-width: 0;
@@ -149,11 +142,12 @@
    nam tren mot hang; o man hep chung xuong dong thi vach nay thua. */
 .hud2-right > .hud2-actions {
   position: relative;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
-  padding-left: 14px;
+  padding-left: 10px;
 }
 
 .hud2-right > .hud2-actions::before {
@@ -166,24 +160,17 @@
   background: color-mix(in srgb, var(--tx-bright) 16%, transparent);
 }
 
-.hud2-station {
-  gap: 5px;
-}
-
-/* Hàng chỉ số trạm co được và cắt gọn thay vì đẩy tràn sang nút bên
-   cạnh. Đây là nguồn gốc lỗi nút Điện chồng lên đồng hồ ở màn 1280. */
 .hud2-center > * {
   max-width: 100%;
   min-width: 0;
 }
 
 .hud2-station {
+  flex: 0 0 auto;
   min-width: 0;
-  flex-wrap: wrap;
-  justify-content: center;
-  /* Nhip ben trong nhom chi so: 5px, hep hon khoang cach giua hai nhom
-     (14px) de mat doc ra chung la mot khoi. */
-  gap: 5px;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  gap: 6px;
 }
 
 /* ---------- chân dung ----------
@@ -296,6 +283,7 @@
   align-items: center;
   gap: 5px;
   min-width: 0;
+  white-space: nowrap;
 }
 
 .hud2-vital[data-stat="stamina"]  { --v-color: var(--hud2-v-stamina); }
@@ -366,6 +354,7 @@
   background: color-mix(in srgb, var(--bg-void) 62%, transparent);
   color: var(--tx-bright);
   text-shadow: 0 1px 2px var(--hud2-shadow);
+  white-space: nowrap;
 }
 
 .hud2-vital.is-low .hud2-vital-v { color: var(--hud2-caution); }
@@ -381,10 +370,13 @@
 .hud2-clock-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 6px;
 }
 
 .hud2-clock {
+  flex: 0 0 auto;
   display: flex;
   align-items: baseline;
   gap: 5px;
@@ -392,6 +384,7 @@
   border: 1px solid color-mix(in srgb, var(--amber) 34%, transparent);
   border-radius: 4px;
   background: color-mix(in srgb, var(--bg-inset) 66%, transparent);
+  white-space: nowrap;
 }
 
 .hud2-sol {
@@ -399,11 +392,13 @@
   font-size: .75rem;
   letter-spacing: .12em;
   color: var(--hud2-accent);
+  white-space: nowrap;
 }
 
 .hud2-sep {
   font-size: .75rem;
   color: var(--tx-soft);
+  white-space: nowrap;
 }
 
 .hud2-time {
@@ -415,6 +410,7 @@
   font-variant-numeric: tabular-nums;
   color: var(--hud2-accent);
   text-shadow: 0 0 10px color-mix(in srgb, var(--hud2-accent) 30%, transparent);
+  white-space: nowrap;
 }
 
 .hud2[data-night="1"] .hud2-clock {
@@ -430,13 +426,16 @@
 /* ---------- ba nút tốc độ ---------- */
 
 .hud2-speeds {
+  flex: 0 0 auto;
   display: flex;
+  flex-wrap: nowrap;
   gap: 3px;
 }
 
 /* 44px cả hai chiều: đây là điều khiển chính của màn, người chơi
    bấm liên tục để tua ngày, nên không được nhỏ hơn chuẩn chạm. */
 .hud2-speed {
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -444,22 +443,29 @@
   min-width: 44px;
   min-height: 44px;
   padding: 0 6px;
-  border: 1px solid color-mix(in srgb, var(--tx-bright) 16%, transparent);
+  white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--tx-bright) 18%, transparent);
   border-bottom-width: 2px;
   border-radius: 5px;
-  background: color-mix(in srgb, var(--bg-raise) 78%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg-raise) 90%, transparent), color-mix(in srgb, var(--bg-deep) 92%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 -2px 0 rgba(0, 0, 0, .42);
   color: var(--tx);
   font-family: var(--st-font-mono, monospace);
   font-size: .75rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color var(--st-dur-fast, .12s) ease,
+  transition: background var(--st-dur-fast, .12s) ease,
     color var(--st-dur-fast, .12s) ease,
-    border-color var(--st-dur-fast, .12s) ease;
+    border-color var(--st-dur-fast, .12s) ease,
+    transform var(--st-dur-fast, .12s) ease;
+}
+
+.hud2-speed:active {
+  transform: translateY(1px);
 }
 
 .hud2-speed:hover {
-  border-color: color-mix(in srgb, var(--amber) 44%, transparent);
+  border-color: color-mix(in srgb, var(--amber) 48%, transparent);
   color: var(--tx-bright);
 }
 
@@ -469,15 +475,16 @@
 }
 
 .hud2-speed.is-active {
-  border-color: color-mix(in srgb, var(--amber) 58%, transparent);
-  background: color-mix(in srgb, var(--amber) 20%, transparent);
+  border-color: color-mix(in srgb, var(--amber) 68%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--amber) 28%, rgba(20, 24, 34, .9)), color-mix(in srgb, var(--amber) 16%, rgba(12, 16, 24, .95)));
+  box-shadow: inset 0 1px 0 rgba(255, 230, 180, .18), inset 0 -2px 0 rgba(120, 62, 8, .55), 0 0 12px var(--amber-glow);
   color: var(--hud2-accent);
 }
 
 .hud2-speed-ico { display: flex; width: 10px; height: 10px; }
 .hud2-speed-ico svg { width: 100%; height: 100%; }
 
-.hud2-speed[data-kind="fast"] { max-width: 96px; }
+.hud2-speed[data-kind="fast"] { max-width: 116px; }
 .hud2-speed[data-kind="fast"] .hud2-speed-txt {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -521,15 +528,18 @@
 .hud2-station {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding-right: 2px;
+  flex-wrap: nowrap;
+  gap: 7px;
+  padding-right: 0;
 }
 
 .hud2-st {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 4px;
   color: var(--tx);
+  white-space: nowrap;
   /* Ba ô chỉ số trạm đặt trong một rãnh lõm chung: chúng là số liệu
      sống của trạm, cần một nền đủ đục để đọc được cả khi cảnh phía sau
      là vùng sáng chói. */
@@ -574,14 +584,14 @@
   text-align: right;
   color: var(--tx-bright);
   text-shadow: 0 1px 2px var(--hud2-shadow);
+  white-space: nowrap;
 }
 
 .hud2-st-u {
   font-family: var(--st-font-mono, monospace);
   font-size: .75rem;
-  /* Don vi nho nhat tren thanh nhung van phai doc duoc: dung --tx thay
-     cho --tx-soft (xam nhat, gan nhu bien mat). */
   color: var(--tx);
+  white-space: nowrap;
 }
 
 /* Quy uoc don vi: W va kPa co khoang cach 4px truoc don vi, rieng %
@@ -616,9 +626,10 @@
   min-height: 44px;
   min-width: 44px;
   padding: 0 9px;
-  border: 1px solid color-mix(in srgb, var(--tx-bright) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tx-bright) 16%, transparent);
   border-radius: 5px;
-  background: color-mix(in srgb, var(--bg-raise) 70%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg-raise) 90%, transparent), color-mix(in srgb, var(--bg-deep) 92%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), inset 0 -2px 0 rgba(0, 0, 0, .40);
   color: var(--tx);
   font-family: var(--st-font-body, system-ui, sans-serif);
   font-size: .75rem;
@@ -627,9 +638,14 @@
      "Cài đặt" thành hai dòng trong khi "Lưu" một dòng, ba nút so le
      nhau và thanh HUD cao thêm 12px. */
   white-space: nowrap;
-  transition: background-color var(--st-dur-fast, .12s) ease,
+  transition: background var(--st-dur-fast, .12s) ease,
     color var(--st-dur-fast, .12s) ease,
-    border-color var(--st-dur-fast, .12s) ease;
+    border-color var(--st-dur-fast, .12s) ease,
+    transform var(--st-dur-fast, .12s) ease;
+}
+
+.hud2-btn:active {
+  transform: translateY(1px);
 }
 
 .hud2-btn-label {
@@ -659,11 +675,19 @@
 .hud2-btn-icon { padding: 0; }
 
 .hud2-saved {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--ok) 36%, transparent);
+  background: var(--hud2-glass);
   font-family: var(--st-font-mono, monospace);
   font-size: .75rem;
   letter-spacing: .06em;
   color: var(--ok);
   opacity: 0;
+  pointer-events: none;
   transition: opacity var(--st-dur-move, .18s) linear;
   white-space: nowrap;
 }
@@ -733,7 +757,7 @@
      40px thì mắt đọc ra một bậc thang không có lý do. */
   top: calc(var(--hud2-bar-h, 78px) + 10px);
   bottom: auto;
-  width: min(300px, 27vw);
+  width: min(320px, 29vw);
   /* Trần chiều cao: nhật ký là widget liếc mắt, không phải bảng toàn
      màn. Không có trần thì checklist Giai đoạn 2 đẩy widget dài quá
      nửa màn hình và đè lên cảnh. Thân widget tự cuộn bên trong. */
@@ -747,6 +771,15 @@
   backdrop-filter: blur(10px) saturate(120%);
   box-shadow: 0 14px 34px -22px var(--hud2-shadow);
   overflow: hidden;
+}
+
+.hud2-log[data-collapsed="true"] {
+  width: min(350px, 52vw);
+}
+
+.hud2-log[data-collapsed="true"] .hud2-log-title {
+  flex: 0 0 auto;
+  letter-spacing: .1em;
 }
 
 .hud2-log-head {
@@ -776,6 +809,7 @@
   letter-spacing: .16em;
   text-transform: uppercase;
   color: var(--tx-soft);
+  white-space: nowrap;
 }
 
 .hud2-log-toggle {
@@ -1036,6 +1070,7 @@
 /* ---------- dòng xem trước khi thu gọn ---------- */
 
 .hud2-log-peek {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1045,6 +1080,10 @@
   color: var(--tx-soft);
 }
 
+.hud2-log:has(.hud2-badge.is-on) .hud2-log-peek {
+  padding-right: 28px;
+}
+
 .hud2-log-peek[hidden] { display: none; }
 .hud2-log[data-collapsed="false"] .hud2-log-peek { display: none; }
 
@@ -1052,10 +1091,11 @@
 
 .hud2-badge {
   position: absolute;
-  top: 3px;
-  left: 14px;
+  top: 8px;
+  right: 42px;
+  left: auto;
   z-index: 2;
-  padding: 1px 4px;
+  padding: 1px 5px;
   border-radius: 999px;
   background: var(--hud2-accent);
   font-family: var(--st-font-mono, monospace);
@@ -1305,9 +1345,45 @@
    RESPONSIVE
    ============================================================ */
 
-/* Dưới 900px: dồn thành hai hàng. Hàng trên là nhân vật và cụm nút,
-   hàng dưới là đồng hồ và nhiệm vụ. */
-@media (max-width: 900px) {
+/* Thu gọn đệm và khoảng cách ngang ở màn <= 1440px (1280x800, 1366x768,
+   1440x900) để cụm điều khiển tốc độ không bao giờ chạm chỉ số trạm. */
+@media (max-width: 1440px) {
+  .hud2-bar {
+    grid-template-columns: auto minmax(312px, 1fr) auto;
+    column-gap: 8px;
+    padding: 6px 10px;
+  }
+
+  .hud2-left { gap: 8px; }
+  .hud2-avatar { width: 34px; height: 34px; }
+  .hud2-name { max-width: 14ch; }
+
+  .hud2-vitals { gap: 3px 8px; }
+  .hud2-vital { gap: 4px; }
+  .hud2-vital-k { min-width: 4em; }
+  .hud2-segs { min-width: 24px; }
+
+  .hud2-clock-row { gap: 5px; }
+  .hud2-clock { padding: 1px 7px 2px; gap: 4px; }
+  .hud2-speed[data-kind="fast"] { max-width: 112px; }
+
+  .hud2-right { gap: 7px; }
+  .hud2-station { gap: 5px; }
+  .hud2-st { padding: 3px 6px; gap: 3px; }
+  .hud2-st-v { font-size: .86rem; min-width: 2.8ch; }
+
+  .hud2-right > .hud2-actions {
+    padding-left: 7px;
+    gap: 3px;
+  }
+
+  .hud2-btn-label { display: none; }
+  .hud2-btn { min-width: 44px; padding: 0 6px; }
+}
+
+/* Dưới 1220px (bao gồm 1024px..1220px): dồn thành hai hàng thoáng đãng.
+   Hàng trên là nhân vật + chỉ số trạm + cụm nút; hàng dưới là đồng hồ + nhiệm vụ. */
+@media (max-width: 1220px) {
   .hud2-bar {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
@@ -1325,6 +1401,7 @@
     justify-content: space-between;
     gap: 10px;
     width: 100%;
+    min-width: 0;
   }
 
   .hud2-quest { max-width: none; }
@@ -1334,23 +1411,18 @@
     gap: 2px 10px;
   }
 
-  .hud2-st-k { display: none; }
-
   /* Nhật ký về lại góc dưới trái vì góc trên đã bị thanh HUD hai hàng
      chiếm. Đáy neo vào chiều cao thật của thanh công cụ nên không bao
-     giờ đè lên nút nào.
-
-     Chiều cao bị chặn trên bằng khoảng trống dưới chân nhân vật: chân
-     đứng ở 79,5 phần trăm chiều cao khung (đo được ở 390x844: chân
-     671, đỉnh widget 671,3, chỉ cách 0,3 điểm ảnh nên đọc ra là dính).
-     Chừa 24 điểm ảnh thở giữa hai thứ. Thân widget tự cuộn bên trong,
-     người chơi vẫn mở rộng xem được. */
+     giờ đè lên nút nào. */
   .hud2-log {
     left: 10px;
     top: auto;
     bottom: calc(var(--base-toolbar-h, 64px) + 10px + env(safe-area-inset-bottom, 0px));
-    width: min(300px, calc(100vw - 20px));
+    width: min(310px, calc(100vw - 20px));
     max-height: calc(100dvh * .205 - var(--base-toolbar-h, 64px) - 24px);
+  }
+  .hud2-log[data-collapsed="true"] {
+    width: min(340px, 52vw);
   }
   .hud2-log-body {
     max-height: none;
@@ -1358,16 +1430,6 @@
     overscroll-behavior: contain;
   }
 
-  /* Trần chiều cao của widget cũ chừa đúng 20,5 phần trăm khung nhìn,
-     đủ cho bốn dòng nhật ký. Checklist mục tiêu dài hơn nhiều, và ở
-     màn hẹp người chơi mở nhật ký để làm theo thì cần đọc được trọn
-     một bước.
-
-     Mở rộng thì neo ĐỈNH chứ không neo đáy: neo đáy mà cao 600 điểm
-     ảnh thì widget trôi lên và nuốt mất hàng dưới của thanh HUD (đo
-     được 21 điểm ảnh đè lên nút tốc độ ở 390x844). Neo đỉnh dưới
-     thanh HUD, chặn đáy trên thanh công cụ: không bao giờ chạm cả
-     hai thanh, dù thanh HUD cao bao nhiêu. */
   .hud2-log[data-collapsed="false"] {
     top: calc(var(--hud2-bar-h, 78px) + 8px + env(safe-area-inset-top, 0px));
     bottom: auto;
@@ -1375,12 +1437,20 @@
   }
 }
 
+@media (max-width: 960px) {
+  .hud2-st-k { display: none; }
+}
+
 @media (max-width: 600px) {
   .hud2-bar {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'left'
+      'right'
+      'center';
     column-gap: 8px;
-    row-gap: 2px;
-    padding: 4px 8px 5px;
+    row-gap: 4px;
+    padding: 5px 10px 6px;
   }
 
   .hud2-left { gap: 7px; }
@@ -1391,7 +1461,7 @@
   .hud2-vitals { grid-template-columns: repeat(2, minmax(70px, auto)); gap: 2px 8px; }
   .hud2-vital-k { display: none; }
   .hud2-vital-ico { width: 10px; height: 10px; }
-  .hud2-vital-v { font-size: .7rem; min-width: 2.6ch; padding: 1px 3px; }
+  .hud2-vital-v { font-size: .75rem; min-width: 2.6ch; padding: 1px 3px; }
   .hud2-segs { min-width: 22px; height: 5px; gap: 1.5px; }
 
   .hud2-btn-label { display: none; }
@@ -1415,9 +1485,48 @@
 
   /* Nhật ký trên điện thoại: thu bề ngang và bớt chiều cao thân, người
      chơi vẫn mở rộng được bằng nút mũi tên. */
-  .hud2-log { width: min(240px, calc(100vw - 20px)); }
+  .hud2-log { width: min(260px, calc(100vw - 20px)); }
+  .hud2-log[data-collapsed="true"] { width: min(320px, calc(100vw - 20px)); }
   .hud2-log-body { max-height: 15vh; }
-  .hud2-log-line { font-size: .7rem; }
+  .hud2-log-line { font-size: .75rem; }
+}
+
+@media (max-width: 520px) {
+  .hud2-bar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'left'
+      'right'
+      'center';
+    row-gap: 4px;
+    padding: 5px 10px 6px;
+  }
+
+  .hud2-left {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .hud2-right {
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .hud2-actions {
+    padding-left: 0;
+  }
+
+  .hud2-actions::before {
+    display: none;
+  }
+
+  .hud2-vital-v {
+    font-size: .75rem;
+  }
 }
 
 /* Màn rất hẹp: cụm ba chỉ số trạm xuống dưới hàng nút. */

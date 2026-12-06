@@ -72,7 +72,10 @@ export function openSettings() {
 
           <label class="settings-row settings-row-range">
             <span class="settings-label"><span data-i18n="settings.volume"></span></span>
-            <input type="range" class="range" data-key="volume" min="0" max="100" step="5" value="${s.volume}">
+            <span class="range-wrap">
+              <input type="range" class="range" data-key="volume" min="0" max="100" step="5" value="${s.volume}">
+              <span class="range-val" data-range-val="volume">${s.volume}%</span>
+            </span>
           </label>
         </section>
 
@@ -107,12 +110,23 @@ export function openSettings() {
             <input type="checkbox" class="switch" data-key="motion" ${s.motion ? 'checked' : ''}>
           </label>
 
+          <label class="settings-row">
+            <span class="settings-label">
+              <span data-i18n="settings.highcontrast"></span>
+              <small data-i18n="settings.highcontrast.desc"></small>
+            </span>
+            <input type="checkbox" class="switch" data-key="highContrast" ${s.highContrast ? 'checked' : ''}>
+          </label>
+
           <label class="settings-row settings-row-range">
             <span class="settings-label">
               <span data-i18n="settings.textsize"></span>
               <small data-i18n="settings.textsize.desc"></small>
             </span>
-            <input type="range" class="range" data-key="textSize" min="90" max="130" step="5" value="${s.textSize}">
+            <span class="range-wrap">
+              <input type="range" class="range" data-key="textSize" min="90" max="130" step="5" value="${s.textSize}">
+              <span class="range-val" data-range-val="textSize">${s.textSize}%</span>
+            </span>
           </label>
         </section>
 
@@ -284,8 +298,21 @@ export function openSettings() {
   });
 
   // thanh trượt
+  const syncRangeVisual = (el) => {
+    const min = Number(el.min || 0);
+    const max = Number(el.max || 100);
+    const val = Number(el.value);
+    const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+    el.style.setProperty('--range-pct', pct + '%');
+    const badge = panel.querySelector(`[data-range-val="${el.dataset.key}"]`);
+    if (badge) badge.textContent = val + '%';
+  };
   panel.querySelectorAll('.range').forEach((el) => {
-    el.addEventListener('input', () => setSetting(el.dataset.key, Number(el.value)));
+    syncRangeVisual(el);
+    el.addEventListener('input', () => {
+      syncRangeVisual(el);
+      setSetting(el.dataset.key, Number(el.value));
+    });
   });
 
   // nút chọn một trong nhiều
@@ -580,6 +607,13 @@ function refresh() {
 
   panel.querySelectorAll('.range').forEach((el) => {
     el.value = s[el.dataset.key];
+    const min = Number(el.min || 0);
+    const max = Number(el.max || 100);
+    const val = Number(el.value);
+    const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+    el.style.setProperty('--range-pct', pct + '%');
+    const badge = panel.querySelector(`[data-range-val="${el.dataset.key}"]`);
+    if (badge) badge.textContent = val + '%';
   });
 }
 

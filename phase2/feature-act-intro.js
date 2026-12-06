@@ -29,7 +29,7 @@ const STR = {
     'act.continue': 'Bấm để tiếp tục',
 
     'brief.kicker': 'HỒ SƠ SỨ MỆNH',
-    'brief.title': 'YOUR MISSION',
+    'brief.title': 'NHIỆM VỤ CỦA BẠN',
     'brief.stamp': 'ARES III · RESCUE',
     'brief.body': 'Một đồng đội của chúng ta đang mắc kẹt một mình trên Sao Hỏa. Nhiệm vụ của bạn là thiết kế con tàu giải cứu tối ưu nhất, cân bằng giữa tải trọng, nhiên liệu, lương thực và quỹ đạo để đưa ba phi hành gia tới nơi và đón cậu ấy trở về an toàn.',
     'brief.stat1.label': 'Đồng đội còn sống được',

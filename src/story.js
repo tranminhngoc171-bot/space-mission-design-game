@@ -81,11 +81,8 @@ export function startStory({ onFinish } = {}) {
      chơi chuyển VI/EN giữa chừng. Gán một lần lúc dựng thì nút đứng
      nguyên ở ngôn ngữ lúc mở màn. */
   function paintSkipLabel() {
-    btnSkip.textContent = pick({ vi: 'Bỏ qua', en: 'Skip' });
-    btnSkip.setAttribute('aria-label', pick({
-      vi: 'Bỏ qua phần kể chuyện và vào thẳng trò chơi',
-      en: 'Skip the story and go straight into the game',
-    }));
+    btnSkip.textContent = t('story.skip');
+    btnSkip.setAttribute('aria-label', t('story.skipAria'));
   }
   paintSkipLabel();
   const btnPrev  = el.querySelector('[data-dir="-1"]');
@@ -438,6 +435,12 @@ export function startStory({ onFinish } = {}) {
   });
 
   function onKey(e) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      btnSkip.click();
+      return;
+    }
+
     /* Ô nhập tên tự xử lý Enter (ký tên). Không chặn ở đây thì vừa ký
        tên vừa nhảy thêm một lượt. */
     if (document.activeElement?.classList?.contains('inp')) return;

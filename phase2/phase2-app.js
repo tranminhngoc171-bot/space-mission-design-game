@@ -92,6 +92,7 @@ const CHUOI = {
     'sum.unit.kg': 'kg',
     'sum.unit.musd': 'triệu USD',
     'sum.unit.days': 'ngày',
+    'daily.prefix': 'THỬ THÁCH NGÀY',
   },
   en: {
     'brand.eyebrow': 'Ares III · Mission control',
@@ -162,6 +163,7 @@ const CHUOI = {
     'sum.unit.kg': 'kg',
     'sum.unit.musd': 'million USD',
     'sum.unit.days': 'days',
+    'daily.prefix': 'DAILY CHALLENGE',
   },
 };
 
@@ -182,8 +184,19 @@ try {
   lang = 'vi';
 }
 
+function activeLang() {
+  if (i18n && typeof i18n.getLang === 'function') {
+    try {
+      const l = i18n.getLang();
+      if (l) return l;
+    } catch (e) { /* giu lang hien tai */ }
+  }
+  return lang || 'vi';
+}
+
 function t(key) {
-  const table = CHUOI[lang] || CHUOI.vi;
+  const cur = activeLang();
+  const table = CHUOI[cur] || CHUOI.vi;
   const val = table[key];
   if (val !== undefined) return val;
   const back = CHUOI.vi[key];
@@ -704,10 +717,16 @@ function buildFrame(container) {
   tools.appendChild(btnLang);
   tools.appendChild(btnSettings);
 
+  const dailyBanner = el('div', 'p2-daily-banner');
+  dailyBanner.setAttribute('role', 'status');
+  dailyBanner.setAttribute('aria-live', 'polite');
+  dailyBanner.hidden = true;
+
   top.appendChild(brand);
   top.appendChild(statusbar);
   top.appendChild(steps);
   top.appendChild(tools);
+  top.appendChild(dailyBanner);
 
   /* ---------- vùng 2: sân khấu ---------- */
   const main = el('main', 'p2-main');
@@ -783,10 +802,13 @@ function buildFrame(container) {
   btnPrev.appendChild(prevText);
   btnPrev.disabled = true;
 
-  /* Nhãn bước ở góc phải hàng nút. Không phải nút bấm, nhưng cho hàng
-     nút có nội dung ở cả hai đầu thay vì một nút đơn độc bên trái. */
-  const navStep = el('span', 'p2-navstep');
-  navStep.setAttribute('aria-hidden', 'true');
+  /* Nút bước kế tiếp ở góc phải hàng nút: nút chính (amber), đối trọng
+     với nút phụ BƯỚC TRƯỚC bên trái. */
+  const navStep = el('button', 'p2-btn p2-btn-primary p2-navstep');
+  navStep.type = 'button';
+  const navStepText = el('span', 'p2-btn-text');
+  navStep.appendChild(navStepText);
+  navStep.appendChild(el('span', 'p2-btn-icon', '\u203a'));
 
   navLeft.appendChild(btnPrev);
   navRight.appendChild(navStep);
@@ -854,7 +876,7 @@ function buildFrame(container) {
   container.appendChild(modal);
 
   return {
-    top, statusbar, statDsn, dsnLabel, dsnValue,
+    top, dailyBanner, statusbar, statDsn, dsnLabel, dsnValue,
     statDelay, delayLabel, delayValue,
     statSurv, survLabel, survValue,
     steps, stepNodes,
@@ -863,7 +885,7 @@ function buildFrame(container) {
     actions, actionsInner, navLeft, navRight, btnPrev, prevText,
     toast, modal, mTitle, mClose, mBody, swLang, swMotion,
     rowLangB, rowLangSpan, rowMotionB, rowMotionSpan,
-    board, gaugeNodes, navStep,
+    board, gaugeNodes, navStep, navStepText,
   };
 }
 
@@ -980,6 +1002,17 @@ function buildSummary(state) {
 let cssLoaded = false;
 
 function loadPhase2Css() {
+  if (!document.querySelector('style[data-p2-daily]')) {
+    const st = document.createElement('style');
+    st.dataset.p2Daily = '1';
+    st.textContent = [
+      '.p2-daily-banner{flex:1 0 100%;display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:5px 12px;border:1px solid color-mix(in srgb,var(--amber) 48%,transparent);border-left:3px solid var(--amber);border-radius:var(--p2-r);background:color-mix(in srgb,var(--amber) 12%,var(--bg-inset));font-family:var(--st-font-mono);font-size:12px;letter-spacing:.05em;line-height:1.4;color:var(--tx-bright);}',
+      '.p2-daily-banner[hidden]{display:none;}',
+      '.p2-daily-banner-tag{color:var(--amber);font-weight:700;text-transform:uppercase;}',
+      '.p2-daily-banner-desc{color:var(--tx-soft);}',
+    ].join('');
+    document.head.appendChild(st);
+  }
   if (cssLoaded || document.querySelector('link[data-phase2-css]')) return;
   cssLoaded = true;
   const link = document.createElement('link');
@@ -1043,11 +1076,44 @@ export async function mountPhase2(options) {
   let destroyed = false;
   let history = [];
   let toastTimer = 0;
+  let edlWaitTimer = 0;
+  let edlFinishListener = null;
+  let edlBlackout = false;
   let unsubscribers = [];
   let summaryShown = false;
   /* Cờ một lần: chỉ chiếu phân cảnh kết thúc ở lần mở tổng kết
      đầu tiên. Bấm "chơi lại" rồi thắng lại thì lại chiếu. */
   let summaryViaTrueEnding = false;
+
+  function isMotionReduced() {
+    let off = false;
+    try {
+      if (document.documentElement.classList.contains('motion-off')) off = true;
+    } catch (e) { /* bo qua */ }
+    try {
+      if (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) off = true;
+    } catch (e) { /* bo qua */ }
+    return off;
+  }
+
+  function clearEdlWait() {
+    if (edlWaitTimer) {
+      clearTimeout(edlWaitTimer);
+      edlWaitTimer = 0;
+    }
+    if (edlFinishListener && typeof window !== 'undefined') {
+      window.removeEventListener('p2:edl-finished', edlFinishListener);
+      edlFinishListener = null;
+    }
+  }
+
+  function onEdlBlackout(ev) {
+    edlBlackout = Boolean(ev && ev.detail && ev.detail.active);
+    paintStatus();
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('p2:edl-blackout', onEdlBlackout);
+  }
 
   /* ============================================================
      VẼ CHỮ THEO NGÔN NGỮ
@@ -1108,8 +1174,8 @@ export async function mountPhase2(options) {
 
   function dsnMode() {
     const s = state || {};
-    if (s.launched && !s.landed) return 'lost';
-    if (s.failed) return 'lost';
+    if (s.failed || edlBlackout) return 'lost';
+    if (s.launched && !s.landed) return 'locked';
     const strength = typeof s.signalStrength === 'number'
       ? s.signalStrength
       : (s.sosSignalStrength !== undefined ? s.sosSignalStrength : 0.8);
@@ -1173,7 +1239,7 @@ export async function mountPhase2(options) {
       node.sub.textContent = fmtSo(pct, 0) + '% ' + t('board.of') + ' ' + lim + ' ' + gaugeUnitText(key);
 
       node.cell.setAttribute('aria-label',
-        t('board.' + key) + ': ' + node.num.textContent + ', ' + fmtSo(pct, 0) + '% ' + t('board.of'));
+        t('board.' + key) + ': ' + node.num.textContent + ', ' + node.sub.textContent);
     });
 
     frame.board.setAttribute('aria-label', t('board.aria'));
@@ -1208,7 +1274,7 @@ export async function mountPhase2(options) {
     /* bốn chấm bước */
     /* 'summary' không phải một step trong STEPS. Nếu để stepById xử lý
        thì nó trả STEPS[0], cả bốn chấm mất trạng thái và dải bước nhảy
-       về ô 1 ngay khi sứ mệnh đã xong — đúng cảm giác "cũ cũ" khi xem
+       về ô 1 ngay khi sứ mệnh đã xong, đúng cảm giác "cũ cũ" khi xem
        lại màn tổng kết. Ở màn tổng kết cả bốn bước đều đã qua. */
     const isSummary = currentStepId === 'summary';
     const step = stepById(currentStepId || 'cml1');
@@ -1231,16 +1297,44 @@ export async function mountPhase2(options) {
 
     paintGauges();
 
-    /* Nhãn ở góc phải hàng nút: tên bước kế tiếp. Không lặp lại số
-       bước vì đầu sân khấu đã có "01 / 04" rồi, in hai lần là thừa. */
+    /* Banner Thu thach hang ngay o thanh tren cung */
+    if (frame.dailyBanner) {
+      const dm = s.dailyModifier || null;
+      if (dm && dm.id) {
+        const cur = activeLang();
+        const prefix = t('daily.prefix');
+        const title = cur === 'en' ? (dm.titleEn || dm.titleVi || dm.id) : (dm.titleVi || dm.titleEn || dm.id);
+        const desc = cur === 'en' ? (dm.descEn || dm.descVi || '') : (dm.descVi || dm.descEn || '');
+        frame.dailyBanner.innerHTML = '';
+        frame.dailyBanner.appendChild(el('span', 'p2-daily-banner-tag', prefix + ' · ' + title));
+        if (desc) frame.dailyBanner.appendChild(el('span', 'p2-daily-banner-desc', desc));
+        frame.dailyBanner.hidden = false;
+      } else {
+        frame.dailyBanner.hidden = true;
+        frame.dailyBanner.innerHTML = '';
+      }
+    }
+
+    /* Nút bước kế tiếp ở góc phải hàng nút. */
     if (frame.navStep) {
-      if (currentStepId === 'summary') {
-        frame.navStep.textContent = t('nav.done');
+      if (currentStepId === 'summary' || currentStepId === 'cml4') {
+        frame.navStep.hidden = true;
+        frame.navStep.disabled = true;
       } else {
         const s2 = stepById(currentStepId || 'cml1');
-        frame.navStep.textContent = s2.next === 'summary'
+        const label = s2.next === 'summary'
           ? t('nav.done')
           : t('nav.next') + ': ' + t(stepById(s2.next).labelKey);
+        frame.navStep.hidden = false;
+        if (frame.navStepText) frame.navStepText.textContent = label;
+        frame.navStep.setAttribute('aria-label', label);
+        let canNext = false;
+        if (s2.id === 'cml1') {
+          canNext = Boolean(frame.stageInner.querySelector('.cml1-card.is-picked'));
+        } else if (s2.id === 'cml3') {
+          canNext = assemblyMissing(state).length === 0;
+        }
+        frame.navStep.disabled = !canNext;
       }
     }
   }
@@ -1298,10 +1392,13 @@ export async function mountPhase2(options) {
     const options2 = optsStep || {};
     const step = stepById(stepId);
 
+    clearEdlWait();
+    if (step.id !== 'execution') edlBlackout = false;
     destroyCurrent();
     clearStage();
 
     currentStepId = step.id;
+    container.dataset.step = step.id;
     summaryShown = false;
     paintStatus();
     frame.btnPrev.disabled = history.length === 0;
@@ -1467,8 +1564,7 @@ export async function mountPhase2(options) {
     function syncNext() {
       if (!handle || !state) return;
       const missing = assemblyMissing(state);
-      const red = (state.checks || []).some((c) => c.status === 'red');
-      handle.setNextEnabled(missing.length === 0 && !red);
+      handle.setNextEnabled(missing.length === 0);
       handle.nextReason = missing;
     }
 
@@ -1668,6 +1764,7 @@ export async function mountPhase2(options) {
     destroyCurrent();
     clearStage();
     currentStepId = 'summary';
+    container.dataset.step = 'summary';
     summaryShown = true;
     frame.stage.classList.add('has-feature');
     paintStatus();
@@ -1689,6 +1786,7 @@ export async function mountPhase2(options) {
         again.appendChild(el('span', 'p2-btn-text', t('sum.again')));
         again.addEventListener('click', () => {
           history = [];
+          summaryViaTrueEnding = false;
           if (typeof engine.setCmlStep === 'function') {
             try { engine.setCmlStep('cml1'); } catch (e) { /* engine tự lo */ }
           }
@@ -1713,6 +1811,7 @@ export async function mountPhase2(options) {
             engine,
             onRestart: () => {
               history = [];
+              summaryViaTrueEnding = false;
               if (typeof engine.setCmlStep === 'function') {
                 try { engine.setCmlStep('cml1'); } catch (e) { /* engine tự lo */ }
               }
@@ -1795,12 +1894,44 @@ export async function mountPhase2(options) {
 
     unsubscribers.push(engine.subscribe('mission:landed', (payload) => {
       if (payload && payload.state) state = payload.state;
-      showToast(t('toast.landed'), 'ok');
+      edlBlackout = false;
       paintStatus();
-      showSummary();
+
+      if (destroyed || summaryShown || currentStepId === 'summary') return;
+      if (state && state.failed) return;
+
+      /* Cho phep hoat anh EDL 6s o Buoc 4 chay xong truoc khi hien toast va mo bang tong ket.
+         feature-execution-viz.js se phat 'p2:edl-finished' khi xong. */
+      const hasEdlStep = currentStepId === 'execution' && Boolean(frame.stageInner.querySelector('.exv'));
+      if (!hasEdlStep || typeof window === 'undefined') {
+        showToast(t('toast.landed'), 'ok');
+        showSummary();
+        return;
+      }
+
+      clearEdlWait();
+      let settled = false;
+      const finishLanding = () => {
+        if (settled || destroyed || summaryShown) return;
+        if (state && state.failed) return;
+        settled = true;
+        edlBlackout = false;
+        clearEdlWait();
+        paintStatus();
+        showToast(t('toast.landed'), 'ok');
+        showSummary();
+      };
+
+      edlFinishListener = () => finishLanding();
+      window.addEventListener('p2:edl-finished', edlFinishListener, { once: true });
+
+      const fallbackMs = isMotionReduced() ? 1500 : 9000;
+      edlWaitTimer = setTimeout(finishLanding, fallbackMs);
     }));
 
-    unsubscribers.push(engine.subscribe('mission:failed', () => {
+    unsubscribers.push(engine.subscribe('mission:failed', (payload) => {
+      if (payload && payload.state) state = payload.state;
+      clearEdlWait();
       showToast(t('toast.failed'), 'fail');
       paintStatus();
     }));
@@ -1862,6 +1993,10 @@ export async function mountPhase2(options) {
   });
 
   frame.btnPrev.addEventListener('click', goBack);
+  frame.navStep.addEventListener('click', () => {
+    if (frame.navStep.disabled || currentStepId === 'summary') return;
+    goNext(stepById(currentStepId || 'cml1'));
+  });
 
   /* ============================================================
      KHỞI ĐỘNG
@@ -1907,17 +2042,21 @@ export async function mountPhase2(options) {
     /* 'summary' KHÔNG nằm trong STEPS: nó là trạng thái sau khi qua
        bước 4, do showSummary() dựng, không phải một step của dải bước.
        Trước đây chuyển thẳng vào showStep('summary') nên stepById trả
-       STEPS[0] và bảng dev nhảy về màn "Bắt sóng cầu cứu" (cml1) — người
+       STEPS[0] và bảng dev nhảy về màn "Bắt sóng cầu cứu" (cml1), người
        dùng thấy như nút nhảy không đi đúng mạch truyện. */
     setStep: (id) => (id === 'summary' ? showSummary() : showStep(id)),
     setLang: setLang,
     getLang: () => lang,
     destroy() {
       destroyed = true;
+      clearEdlWait();
       destroyCurrent();
       unsubscribers.forEach((fn) => { try { fn(); } catch (e) { /* bỏ qua */ } });
       unsubscribers = [];
       document.removeEventListener('keydown', onGlobalKey);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('p2:edl-blackout', onEdlBlackout);
+      }
       container.innerHTML = '';
       container.classList.remove('p2-root');
     },

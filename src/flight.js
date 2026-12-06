@@ -196,6 +196,7 @@ const SHELL = `
       <div class="flt-bars-roles">
         <div class="flt-bar" data-role="commander" data-status="good">
           <div class="flt-bar-head">
+            <img class="flt-portrait" src="${BASE}assets/art/crew/crew-commander.webp" alt="" loading="lazy" decoding="async">
             <span class="flt-bar-name"></span>
             <span class="flt-bar-val">70</span>
           </div>
@@ -203,6 +204,7 @@ const SHELL = `
         </div>
         <div class="flt-bar" data-role="engineer" data-status="good">
           <div class="flt-bar-head">
+            <img class="flt-portrait" src="${BASE}assets/art/crew/crew-engineer.webp" alt="" loading="lazy" decoding="async">
             <span class="flt-bar-name"></span>
             <span class="flt-bar-val">70</span>
           </div>
@@ -210,6 +212,7 @@ const SHELL = `
         </div>
         <div class="flt-bar" data-role="comms" data-status="good">
           <div class="flt-bar-head">
+            <img class="flt-portrait" src="${BASE}assets/art/crew/crew-comms.webp" alt="" loading="lazy" decoding="async">
             <span class="flt-bar-name"></span>
             <span class="flt-bar-val">70</span>
           </div>

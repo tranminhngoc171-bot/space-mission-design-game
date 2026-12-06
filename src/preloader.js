@@ -47,27 +47,17 @@ const WARN_MS = 3000;
 
 /* ---------- danh sách tài nguyên ---------- */
 
-/* Mười hai khung comic của màn mở đầu. Đánh số hai chữ số cho khớp
-   với tên file trong assets/art/. */
-const COMIC = Array.from({ length: 12 }, (_, i) =>
-  `assets/art/screen-${String(i + 1).padStart(2, '0')}.webp`);
-
-/* Sprite nhân vật và ảnh nền màn căn cứ. */
-const SPRITES = [
-  'assets/art/char-healthy.webp',
-  'assets/art/char-tired.webp',
-  'assets/art/char-cold.webp',
+/* Chỉ tải tài nguyên tối quan trọng của màn menu lúc khởi động;
+   toàn bộ ảnh comic, sprite, căn cứ, nông trại, phi hành đoàn,
+   Giai đoạn 2 và ending được nạp nền lúc rảnh trong scene-preload.js. */
+const CRITICAL_MENU_ASSETS = [
+  'assets/art/loading-emblem.webp',
+  'assets/art/menu-mars-hero.webp',
 ];
 
-const HAB_BG = [
-  'assets/art/bg-hab.webp',
-  'assets/art/bg-farm.webp',
-  'assets/art/bg-radio.webp',
-  'assets/art/bg-workbench.webp',
-  'assets/art/bg-airlock.webp',
-];
-
-const AUDIO = 'assets/audio/ambient.mp3';
+/* Nhạc nền (ambient.mp3 / assets/audio/music/*) KHÔNG còn được tải sẵn
+   trong màn chờ để tránh tải tệp nặng lúc mới mở trang; audio.js sẽ tải
+   sau tương tác đầu tiên của người chơi. */
 
 /* ---------- chữ song ngữ ----------
    Không đọc từ i18n.js ở cấp module: file này chạy ngay khi trang
@@ -302,12 +292,12 @@ function buildOverlay() {
 let task = null;
 
 async function runOnce(opts) {
-  const minMs = Number.isFinite(opts.minMs) ? Math.max(0, opts.minMs) : 900;
+  const minMs = Number.isFinite(opts.minMs) ? Math.max(0, opts.minMs) : 300;
   const onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
   const t0 = performance.now();
 
   /* Dựng lớp phủ TRƯỚC mọi việc khác. Đây là thứ che khoảng trắng đầu
-     tiên, nên nó phải có mặt trước cả lần import art.js bên dưới. Đặt
+     tiên, nên nó phải có mặt trước khi kiểm tài nguyên menu. Đặt
      sau thì mỗi lần import chậm là một khung trắng lộ ra. */
   const ui = buildOverlay();
   const S = strings();
@@ -323,23 +313,11 @@ async function runOnce(opts) {
     if (typeof window.__pbHide === 'function') window.__pbHide();
   } catch (e) { /* không có lớp nhúng thì thôi */ }
 
-  /* Ảnh PHOTOS khai báo trong art.js. Nạp hỏng thì bỏ qua phần này
-     chứ không làm hỏng cả màn chờ: PHOTOS chỉ là ảnh minh hoạ thêm. */
-  let photos = [];
-  try {
-    const art = await import(new URL('art.js', import.meta.url).href);
-    const decl = art && art.PHOTOS ? art.PHOTOS : {};
-    const base = art && art.BASE_URL ? art.BASE_URL : BASE;
-    photos = Object.values(decl).map((p) => (/^(https?:|data:|\/)/.test(p) ? p : base + p));
-  } catch (e) {
-    console.warn('[preloader] không đọc được PHOTOS trong art.js', e);
-  }
-
-  const imageUrls = [...COMIC, ...photos, ...SPRITES, ...HAB_BG].map((p) => (/^(https?:|\/)/.test(p) ? p : BASE + p));
-  const items = [
-    ...imageUrls.map((url) => ({ kind: 'img', url })),
-    { kind: 'audio', url: BASE + AUDIO },
-  ];
+  /* Chỉ chặn khởi động trên tài nguyên thiết yếu của màn menu;
+     ảnh các màn sau do scene-preload.js nạp dự đoán lúc rảnh. */
+  const imageUrls = CRITICAL_MENU_ASSETS.map((p) => (/^(https?:|\/)/.test(p) ? p : BASE + p));
+  /* Chỉ nạp ảnh ở màn chờ; nhạc nền được audio.js tải sau tương tác đầu tiên. */
+  const items = imageUrls.map((url) => ({ kind: 'img', url }));
   const total = items.length;
 
   let settled = 0;

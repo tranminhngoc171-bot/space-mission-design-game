@@ -61,6 +61,11 @@
   align-content: stretch;
 }
 
+.asm-ui.is-docked {
+  display: block;
+  padding: 0;
+}
+
 .asm-ui *,
 .asm-ui *::before,
 .asm-ui *::after { box-sizing: border-box; }
@@ -183,35 +188,29 @@
    chữ lên một bậc và cho phép rộng hơn để nhãn dài không phải gãy dòng
    giữa từ. */
 .asm-label {
-  max-width: 112px;
-  font-size: clamp(.8rem, .76rem + .12vw, .9rem);
-  line-height: 1.3;
+  max-width: 96px;
+  font-size: 12px;
+  line-height: 1.25;
   letter-spacing: .04em;
   text-transform: uppercase;
   text-align: center;
   color: var(--tx-bright);
   pointer-events: none;
-  /* Quầng tối nhiều lớp: lớp gần tạo viền mảnh, lớp xa tạo vùng tối rộng
-     để chữ đọc được cả khi nằm trên mảng sáng của ảnh. */
   text-shadow:
     0 1px 2px rgba(0, 0, 0, .95),
-    0 0 6px rgba(0, 0, 0, .85),
-    0 0 14px rgba(0, 0, 0, .6);
-  /* Nền mờ bo góc phía sau nhãn. Quầng tối chỉ đủ khi nền ảnh tối; trên
-     mảng giàn kim loại sáng (đo được vùng quanh nhãn "NHIÊN LIỆU") thì
-     chữ vẫn chìm. Một tấm nền tối bán trong suốt đặt sau chữ làm tương
-     phản ổn định trên MỌI vùng ảnh, không phụ thuộc điểm ảnh phía sau.
-     Giữ alpha thấp để nhãn vẫn là chữ trên nền, không thành một cái hộp. */
-  padding: 2px 7px;
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--bg-void) 62%, transparent);
-  transition: color var(--st-dur-fast) ease, font-weight var(--st-dur-fast) ease;
+    0 0 6px rgba(0, 0, 0, .85);
+  padding: 3px 7px;
+  border: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  border-radius: var(--st-radius-lg);
+  background: color-mix(in srgb, var(--bg-void) 82%, transparent);
+  backdrop-filter: blur(4px);
+  transition: color var(--st-dur-fast) ease, border-color var(--st-dur-fast) ease;
 }
 
 .asm-callout:hover .asm-label,
 .asm-callout:focus-within .asm-label {
-  color: var(--tx-bright);
-  font-weight: 600;
+  color: var(--amber);
+  border-color: color-mix(in srgb, var(--amber) 55%, var(--line));
 }
 
 /* ---------- bảng thông tin tổng / summary panel ---------- */
@@ -224,15 +223,27 @@
   align-self: start;
   width: 100%;
   max-width: none;
-  /* Không cần đệm dưới nữa: nút TIẾP THEO đã có hàng riêng. Nhưng giữ
-   một khoảng nhỏ để ô xác nhận xanh không dán sát thanh đo kế tiếp. */
   margin-bottom: 10px;
   padding: 10px 12px 11px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
   border-radius: var(--st-radius-lg);
   background: color-mix(in srgb, var(--bg-panel) 88%, transparent);
   backdrop-filter: blur(8px);
   pointer-events: auto;
+}
+
+.asm-crew.is-docked {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px 12px 15px;
+}
+
+.asm-summary.is-docked {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
 }
 
 .asm-summary-title {
@@ -249,10 +260,11 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
-  padding: 3px 0;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  padding: 4px 0;
   border-top: 1px solid var(--line-hair);
-  font-size: .75rem;
+  font-size: 12px;
   color: var(--tx-soft);
 }
 
@@ -283,9 +295,9 @@
   margin-top: 7px;
   padding: 7px 9px;
   border: 1px solid var(--ok);
-  border-radius: var(--st-radius);
+  border-radius: var(--st-radius-lg);
   background: color-mix(in srgb, var(--ok) 10%, transparent);
-  font-size: .75rem;
+  font-size: 12px;
   line-height: 1.4;
   color: var(--tx);
 }
@@ -321,19 +333,25 @@
   grid-area: crew;
   justify-self: start;
   align-self: end;
-  /* Cách mép trái đúng bằng lề cột thẻ linh kiện bên dưới, và chừa
-     khoảng thở bên dưới để không chạm dòng mô tả của hero. */
   margin-left: 18px;
   margin-bottom: 12px;
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 12px 9px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
   border-radius: var(--st-radius-lg);
   background: color-mix(in srgb, var(--bg-panel) 88%, transparent);
   backdrop-filter: blur(8px);
   pointer-events: auto;
+}
+
+.asm-crew.is-docked {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 10px 12px 15px;
 }
 
 .asm-avatar {
@@ -455,6 +473,68 @@
 
 .asm-ui.is-compact .asm-label { font-size: .75rem; max-width: 76px; }
 .asm-ui.is-compact .asm-leader { opacity: .5; }
+
+/* ---------- docked flow containers (desktop & <= 960px) ---------- */
+
+.asm-next-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 10px 14px;
+  border-top: 1px solid var(--line-hair);
+  background: color-mix(in srgb, var(--bg-deep) 82%, transparent);
+  position: relative;
+  z-index: 2;
+}
+
+/* Inside the Phase 2 stage, .p2-foot already provides TIẾP: KIỂM DUYỆT. */
+.p2-stage .asm-next-bar,
+.p2-stage .asm-ui .asm-next {
+  display: none;
+}
+
+.asm-callout-dock {
+  display: none;
+}
+
+.asm-callout-dock.is-active {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line-hair);
+  background: color-mix(in srgb, var(--bg-panel) 78%, transparent);
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+}
+
+.asm-callout-dock .asm-callout,
+.asm-callout-dock .asm-callout.is-left,
+.asm-callout-dock .asm-callout.is-right {
+  position: static;
+  transform: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  pointer-events: auto;
+}
+
+.asm-callout-dock .asm-label {
+  max-width: 100%;
+  font-size: .75rem;
+}
+
+@media (max-width: 960px) {
+  .asm-ui.is-docked .asm-leader { display: none; }
+  .asm-summary.is-docked { width: 100%; max-width: 100%; }
+}
+
+@media (max-width: 600px) {
+  .asm-next-bar { justify-content: stretch; padding: 10px 12px; }
+  .asm-next-bar .asm-next { width: 100%; justify-content: center; }
+}
 
 /* ---------- giảm chuyển động / reduced motion ---------- */
 

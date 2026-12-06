@@ -268,6 +268,9 @@ export function createCompactHud({
       <span class="hud2-badge" aria-hidden="true">+1</span>
     </section>
 
+    <div class="hud2-live" aria-live="polite" aria-atomic="true"
+      style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0"></div>
+
     <div class="hud2-guide" hidden>
       <div class="hud2-guide-veil" data-guide-close></div>
       <div class="hud2-guide-panel" role="dialog" aria-modal="true" aria-labelledby="hud2-guide-title">
@@ -332,6 +335,7 @@ export function createCompactHud({
   const tabBtns = Array.from(root.querySelectorAll('.hud2-tab'));
   const checkPanel = q('[data-panel="check"]');
   const badgeEl = q('.hud2-badge');
+  const liveEl = q('.hud2-live');
   const guideEl = q('.hud2-guide');
   const guideTitle = q('.hud2-guide-title');
   const guideSecs = Array.from(root.querySelectorAll('.hud2-guide-sec'));
@@ -417,6 +421,9 @@ export function createCompactHud({
       spec,
       lit: -1,
       shown: -1,
+      displayVal: 0,
+      rafId: 0,
+      wasCritical: false,
     };
   }
 
@@ -443,6 +450,9 @@ export function createCompactHud({
       valEl: cell.querySelector('.hud2-st-v'),
       unitEl: cell.querySelector('.hud2-st-u'),
       shown: -1,
+      displayVal: 0,
+      rafId: 0,
+      wasCritical: false,
       spec,
     };
   }
@@ -484,6 +494,53 @@ export function createCompactHud({
 
   /* ---------- vẽ ---------- */
 
+  function canAnimate() {
+    return motionOn && !document.documentElement.classList.contains('motion-off');
+  }
+
+  function animateValue(b, target) {
+    if (b.rafId) {
+      window.cancelAnimationFrame(b.rafId);
+      b.rafId = 0;
+    }
+    if (b.shown === -1 || !canAnimate()) {
+      b.displayVal = target;
+      b.valEl.textContent = String(target);
+      return;
+    }
+    const from = b.displayVal;
+    if (from === target) {
+      b.valEl.textContent = String(target);
+      return;
+    }
+    const start = performance.now();
+    const duration = 400;
+    function step(now) {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      const val = from + (target - from) * eased;
+      b.displayVal = val;
+      b.valEl.textContent = String(Math.round(val));
+      if (p < 1) {
+        b.rafId = window.requestAnimationFrame(step);
+      } else {
+        b.rafId = 0;
+        b.displayVal = target;
+        b.valEl.textContent = String(target);
+      }
+    }
+    b.rafId = window.requestAnimationFrame(step);
+  }
+
+  function announceCritical(id, pct) {
+    if (!liveEl) return;
+    const name = t('hud2.' + id);
+    const val = String(Math.round(pct));
+    liveEl.textContent = getLang() === 'en'
+      ? `Critical alert: ${name} below 15% (${val}%)`
+      : `Cảnh báo nghiêm trọng: ${name} xuống dưới 15% (${val}%)`;
+  }
+
   function paintVitals(snap) {
     if (!snap) return;
     for (const [id, b] of Object.entries(vitals)) {
@@ -493,10 +550,11 @@ export function createCompactHud({
       const pct = Math.max(0, Math.min(100, raw));
       const shown = Math.round(raw);
       const danger = raw <= b.spec.warn;
+      const critical = pct < 15;
 
       if (shown !== b.shown) {
+        animateValue(b, shown);
         b.shown = shown;
-        b.valEl.textContent = String(shown);
         b.chip.setAttribute('aria-label', t('hud2.a11y.vital')
           .replace('{name}', t('hud2.' + id))
           .replace('{value}', String(shown)));
@@ -510,6 +568,9 @@ export function createCompactHud({
 
       b.chip.classList.toggle('is-danger', danger);
       b.chip.classList.toggle('is-low', !danger && pct < 45);
+
+      if (critical && !b.wasCritical) announceCritical(id, pct);
+      b.wasCritical = critical;
     }
   }
 
@@ -519,10 +580,14 @@ export function createCompactHud({
       const raw = snap[id];
       if (typeof raw !== 'number' || !Number.isFinite(raw)) continue;
 
+      const max = id === 'power' ? (snap.powerMax || 100) : 100;
+      const pct = Math.max(0, Math.min(100, (raw / max) * 100));
       const shown = Math.round(raw);
+      const critical = pct < 15;
+
       if (shown !== b.shown) {
+        animateValue(b, shown);
         b.shown = shown;
-        b.valEl.textContent = String(shown);
         b.cell.setAttribute('aria-label', t('hud2.a11y.station')
           .replace('{name}', t('hud2.' + id))
           .replace('{value}', String(shown))
@@ -538,6 +603,9 @@ export function createCompactHud({
         else if (raw <= b.spec.warn) level = 'warn';
       }
       if (b.cell.dataset.level !== level) b.cell.dataset.level = level;
+
+      if (critical && !b.wasCritical) announceCritical(id, pct);
+      b.wasCritical = critical;
     }
   }
 
@@ -1029,6 +1097,12 @@ export function createCompactHud({
   /* ---------- dọn dẹp ---------- */
 
   function destroy() {
+    for (const b of Object.values(vitals)) {
+      if (b.rafId) window.cancelAnimationFrame(b.rafId);
+    }
+    for (const b of Object.values(station)) {
+      if (b.rafId) window.cancelAnimationFrame(b.rafId);
+    }
     if (typeof statsOff === 'function') statsOff();
     if (typeof clockOff === 'function') clockOff();
     if (typeof speedOff === 'function') speedOff();

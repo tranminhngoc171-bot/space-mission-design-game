@@ -1320,8 +1320,7 @@ export function createMissionViz({ container, lang = 'vi', onFrame } = {}) {
     root.querySelector('.mviz-title-en').textContent = T.en['mviz.title'];
     root.querySelector('.mviz-title-vi').classList.toggle('is-primary', currentLang === 'vi');
     root.querySelector('.mviz-title-en').classList.toggle('is-primary', currentLang === 'en');
-    root.querySelector('.mviz-sub').textContent =
-      `${t('mviz.subtitle')} · ${tOther('mviz.subtitle')}`;
+    root.querySelector('.mviz-sub').textContent = t('mviz.subtitle');
 
     root.querySelector('.mviz-badge').textContent =
       `${t('mviz.arrived')} · ${tOther('mviz.arrived')}`;
@@ -1389,8 +1388,7 @@ export function createMissionViz({ container, lang = 'vi', onFrame } = {}) {
     });
 
     root.querySelector('.mviz-day-of').textContent = `${t('mviz.of')} ${TRANSFER_DAYS}`;
-    root.querySelector('.mviz-note').textContent =
-      `${t('mviz.note')} ${tOther('mviz.note')}`;
+    root.querySelector('.mviz-note').textContent = t('mviz.note');
 
     track.setAttribute('aria-label', t('mviz.scrub'));
     btnReset.setAttribute('aria-label', t('mviz.reset'));
@@ -1413,7 +1411,14 @@ export function createMissionViz({ container, lang = 'vi', onFrame } = {}) {
 
   /* ---------- khởi động ---------- */
 
-  const ro = new ResizeObserver(() => resize());
+  let roRaf = 0;
+  const ro = new ResizeObserver(() => {
+    if (roRaf) cancelAnimationFrame(roRaf);
+    roRaf = requestAnimationFrame(() => {
+      roRaf = 0;
+      if (!destroyed) resize();
+    });
+  });
   ro.observe(stage);
 
   /* CSS của module được nhúng bằng thẻ link, nên nó tới SAU khi module

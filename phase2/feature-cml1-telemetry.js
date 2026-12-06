@@ -22,6 +22,10 @@
 import { getLang, onLangChange } from '../i18n.js';
 
 const BASE = new URL('.', import.meta.url).href;
+const OBJ_ART = {
+  supplies: new URL('./assets/art/objectives/supplies.webp', import.meta.url).href,
+  mav_kit: new URL('./assets/art/objectives/mav-kit.webp', import.meta.url).href,
+};
 
 /* ============================================================
    CHUỖI SONG NGỮ CỦA RIÊNG MÀN NÀY
@@ -40,6 +44,12 @@ const STR = {
 
     radarLabel: 'Radar quét tín hiệu Sao Hỏa',
     radarCaption: 'DSN · ba trạm · quét toàn bầu trời',
+    hudBand: 'Băng',
+    hudFreq: 'Tần số',
+    hudSnr: 'SNR',
+    hudLock: 'Trạng thái',
+    hudLockScan: 'ĐANG QUÉT',
+    hudLockOk: 'ĐÃ KHOÁ',
     scanState: 'Đang quét. Chưa có tín hiệu.',
     lockState: 'Đã khoá sóng. Tín hiệu đang giải mã.',
 
@@ -82,22 +92,27 @@ const STR = {
     pickNasa: 'CML 1 - 2 · Key Performance Parameter',
 
     card1Title: 'Gói tiếp tế duy trì sự sống',
-    card1Sub: 'Tàu nhẹ hơn nên tốn ít nhiên liệu, nhưng tới nơi chậm hơn.',
-    card1Meta: 'Tới nơi khoảng 412 ngày',
+    card1Sub: 'Tàu nhẹ, bay theo quỹ đạo tiết kiệm nhiên liệu.',
+    card1Meta: '412 ngày bay',
     card1Nasa: 'Life support resupply package',
+    card1ChipMass: 'Tàu nhẹ · ít nhiên liệu',
+    card1ChipRisk: 'Rủi ro: Tới muộn',
     card1Why:
       'Mang theo nước, oxy và thức ăn đủ dùng thêm gần một nghìn ngày. ' +
       'Hàng nhẹ nên tên lửa đỡ vất vả, đổi lại tàu bay theo quỹ đạo tiết kiệm nhiên liệu và tới muộn hơn.',
 
     card2Title: 'Tên lửa đón người về ngay',
-    card2Sub: 'Tàu nặng hơn nên tốn nhiên liệu, nhưng tới nơi nhanh hơn hẳn.',
-    card2Meta: 'Tới nơi đúng 258,9 ngày',
-    card1MetaDyn: 'Tới nơi khoảng {n} ngày',
-    card2MetaDyn: 'Tới nơi đúng {n} ngày',
+    card2Sub: 'Tàu nặng hơn nhưng rút ngắn hành trình gần 150 ngày.',
+    card2Meta: '258,9 ngày bay',
+    card1MetaDyn: '{n} ngày bay',
+    card2MetaDyn: '{n} ngày bay',
     card2Nasa: 'Mars Ascent Vehicle kit',
+    card2ChipMass: 'Tàu nặng · tên lửa lớn',
+    card2ChipRisk: 'Ưu tiên: Cứu nhanh',
     card2Why:
       'Chở theo tên lửa nhỏ để đưa đồng đội rời bề mặt Sao Hỏa ngay khi tới. ' +
       'Khối nặng hơn nên phải dùng tên lửa đẩy lớn, bù lại thời gian bay ngắn hơn gần một trăm năm mươi ngày.',
+    badgeChosen: 'Đã chọn',
 
     rulerHead: 'Thời gian tàu bay tới nơi so với thời gian đồng đội cầm cự được',
     rulerTrip: 'Tàu bay tới nơi',
@@ -135,6 +150,12 @@ const STR = {
 
     radarLabel: 'Signal sweep radar for Mars',
     radarCaption: 'DSN, three stations, full sky sweep',
+    hudBand: 'Band',
+    hudFreq: 'Freq',
+    hudSnr: 'SNR',
+    hudLock: 'Status',
+    hudLockScan: 'SCANNING',
+    hudLockOk: 'LOCKED',
     scanState: 'Sweeping. No signal yet.',
     lockState: 'Signal locked. Decoding now.',
 
@@ -177,22 +198,27 @@ const STR = {
     pickNasa: 'CML 1 - 2, Key Performance Parameter',
 
     card1Title: 'Life support resupply package',
-    card1Sub: 'A lighter ship burns less fuel, but it arrives later.',
-    card1Meta: 'Arrives in about 412 days',
+    card1Sub: 'Lighter cargo flying a fuel-saving transfer trajectory.',
+    card1Meta: '412 days transit',
     card1Nasa: 'Life support resupply package',
+    card1ChipMass: 'Light ship · low fuel',
+    card1ChipRisk: 'Risk: Late arrival',
     card1Why:
       'Carries water, oxygen and food for nearly a thousand more days. ' +
       'The light cargo is easier on the rocket, but the ship flies a fuel saving trajectory and lands later.',
 
     card2Title: 'A rocket to bring them home',
-    card2Sub: 'A heavier ship burns more fuel, but it gets there much sooner.',
-    card2Meta: 'Arrives in exactly 258.9 days',
-    card1MetaDyn: 'Arrives in about {n} days',
-    card2MetaDyn: 'Arrives in exactly {n} days',
+    card2Sub: 'Heavier payload, cutting nearly 150 days off the trip.',
+    card2Meta: '258.9 days transit',
+    card1MetaDyn: '{n} days transit',
+    card2MetaDyn: '{n} days transit',
     card2Nasa: 'Mars Ascent Vehicle kit',
+    card2ChipMass: 'Heavy ship · big rocket',
+    card2ChipRisk: 'Priority: Fast rescue',
     card2Why:
       'Carries a small rocket so the crew can leave the Martian surface the moment it lands. ' +
       'The extra mass needs a heavy lift vehicle, and in exchange the trip is almost one hundred and fifty days shorter.',
+    badgeChosen: 'Chosen',
 
     rulerHead: 'Ship travel time against the time the crew can hold out',
     rulerTrip: 'Ship arrives in',
@@ -514,56 +540,80 @@ const SHELL = `
 
     <div class="cml1-cards" role="radiogroup" aria-labelledby="cml1-pick-h">
       <article class="cml1-card" data-obj="supplies" role="radio" aria-checked="false" tabindex="0">
-        <div class="cml1-card-art" aria-hidden="true">
-          <svg viewBox="0 0 96 96" class="cml1-ico">
-            <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M26 34h44v34a10 10 0 0 1-10 10H36a10 10 0 0 1-10-10V34Z"/>
-              <path d="M26 34 36 20h24l10 14"/>
-              <path d="M38 12h20"/>
-              <path d="M48 12v8"/>
-              <path d="M26 46h44"/>
-              <path d="M38 58v10M58 58v10"/>
-            </g>
-          </svg>
+        <div class="cml1-card-art">
+          <img class="cml1-card-img" src="${OBJ_ART.supplies}" alt="" width="960" height="536" loading="lazy" decoding="async">
+          <span class="cml1-ico-fallback" aria-hidden="true">
+            <svg viewBox="0 0 96 96" class="cml1-ico">
+              <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M26 34h44v34a10 10 0 0 1-10 10H36a10 10 0 0 1-10-10V34Z"/>
+                <path d="M26 34 36 20h24l10 14"/>
+                <path d="M38 12h20"/>
+                <path d="M48 12v8"/>
+                <path d="M26 46h44"/>
+                <path d="M38 58v10M58 58v10"/>
+              </g>
+            </svg>
+          </span>
+          <div class="cml1-card-scrim" aria-hidden="true"></div>
+          <span class="cml1-card-badge mono" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>
+            <span data-l="badgeChosen"></span>
+          </span>
+          <button type="button" class="cml1-q" data-info="obj1" aria-label="info">
+            <span aria-hidden="true">?</span>
+          </button>
+          <div class="cml1-card-overlay">
+            <p class="cml1-card-nasa mono" data-l="card1Nasa"></p>
+            <h3 class="cml1-card-title" data-l="card1Title"></h3>
+          </div>
         </div>
         <div class="cml1-card-main">
-          <div class="cml1-card-top">
-            <h3 class="cml1-card-title" data-l="card1Title"></h3>
-            <button type="button" class="cml1-q" data-info="obj1" aria-label="info">
-              <span aria-hidden="true">?</span>
-            </button>
-          </div>
           <p class="cml1-card-sub" data-l="card1Sub"></p>
-          <p class="cml1-card-nasa mono" data-l="card1Nasa"></p>
-          <div class="cml1-card-foot">
+          <div class="cml1-card-chips">
             <span class="cml1-card-meta mono"></span>
+            <span class="cml1-chip" data-l="card1ChipMass"></span>
+            <span class="cml1-chip is-warn" data-l="card1ChipRisk"></span>
+          </div>
+          <div class="cml1-card-foot">
             <span class="cml1-card-pick mono" data-l="pickLabel"></span>
           </div>
         </div>
       </article>
 
       <article class="cml1-card" data-obj="mav_kit" role="radio" aria-checked="false" tabindex="0">
-        <div class="cml1-card-art" aria-hidden="true">
-          <svg viewBox="0 0 96 96" class="cml1-ico">
-            <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M48 10c9 8 13 20 13 32v20H35V42c0-12 4-24 13-32Z"/>
-              <circle cx="48" cy="34" r="6"/>
-              <path d="M35 50 24 66v10l11-8M61 50l11 16v10l-11-8"/>
-              <path d="M42 62h12v10l-6 14-6-14V62Z"/>
-            </g>
-          </svg>
+        <div class="cml1-card-art">
+          <img class="cml1-card-img" src="${OBJ_ART.mav_kit}" alt="" width="960" height="536" loading="lazy" decoding="async">
+          <span class="cml1-ico-fallback" aria-hidden="true">
+            <svg viewBox="0 0 96 96" class="cml1-ico">
+              <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M48 10c9 8 13 20 13 32v20H35V42c0-12 4-24 13-32Z"/>
+                <circle cx="48" cy="34" r="6"/>
+                <path d="M35 50 24 66v10l11-8M61 50l11 16v10l-11-8"/>
+                <path d="M42 62h12v10l-6 14-6-14V62Z"/>
+              </g>
+            </svg>
+          </span>
+          <div class="cml1-card-scrim" aria-hidden="true"></div>
+          <span class="cml1-card-badge mono" aria-hidden="true">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 10.5 3.5 3.5 7.5-8"/></svg>
+            <span data-l="badgeChosen"></span>
+          </span>
+          <button type="button" class="cml1-q" data-info="obj2" aria-label="info">
+            <span aria-hidden="true">?</span>
+          </button>
+          <div class="cml1-card-overlay">
+            <p class="cml1-card-nasa mono" data-l="card2Nasa"></p>
+            <h3 class="cml1-card-title" data-l="card2Title"></h3>
+          </div>
         </div>
         <div class="cml1-card-main">
-          <div class="cml1-card-top">
-            <h3 class="cml1-card-title" data-l="card2Title"></h3>
-            <button type="button" class="cml1-q" data-info="obj2" aria-label="info">
-              <span aria-hidden="true">?</span>
-            </button>
-          </div>
           <p class="cml1-card-sub" data-l="card2Sub"></p>
-          <p class="cml1-card-nasa mono" data-l="card2Nasa"></p>
-          <div class="cml1-card-foot">
+          <div class="cml1-card-chips">
             <span class="cml1-card-meta mono"></span>
+            <span class="cml1-chip" data-l="card2ChipMass"></span>
+            <span class="cml1-chip is-ok" data-l="card2ChipRisk"></span>
+          </div>
+          <div class="cml1-card-foot">
             <span class="cml1-card-pick mono" data-l="pickLabel"></span>
           </div>
         </div>
@@ -645,8 +695,11 @@ export function mountCml1({ container, engine, onNext } = {}) {
   let destroyed = false;
   let received = false;
   let picked = null;
+  let knownSols = null;
+  let knownCrew = null;
   let timers = [];
   let unsubLang = null;
+  let unsubState = null;
 
   const elScan = q('.cml1-scan-state');
   const elLog = q('.cml1-log');
@@ -704,9 +757,10 @@ export function mountCml1({ container, engine, onNext } = {}) {
   function readSols() {
     let st = null;
     try { st = engine.getState(); } catch (err) { st = null; }
-    if (!st) return { sols: 300, crew: 1 };
-    const sols = Number.isFinite(st.solsRemaining) ? st.solsRemaining : 300;
-    const crew = Number.isFinite(st.crewOnMars) ? st.crewOnMars : 1;
+    const engSols = st && Number.isFinite(st.solsRemaining) ? st.solsRemaining : null;
+    const engCrew = st && Number.isFinite(st.crewOnMars) ? st.crewOnMars : null;
+    const sols = Number.isFinite(engSols) ? engSols : (Number.isFinite(knownSols) ? knownSols : 300);
+    const crew = Number.isFinite(engCrew) ? engCrew : (Number.isFinite(knownCrew) ? knownCrew : 1);
     return { sols, crew };
   }
 
@@ -736,6 +790,11 @@ export function mountCml1({ container, engine, onNext } = {}) {
     if (specTitle) specTitle.textContent = T('specTitle');
     q('.cml1-spec-val').textContent = T(received ? 'specValPeak' : 'specValNoise');
     q('.cml1-spec-val').classList.toggle('is-peak', received);
+    const hudLockVal = q('[data-hud="lock"]');
+    if (hudLockVal) {
+      hudLockVal.textContent = T(received ? 'hudLockOk' : 'hudLockScan');
+      hudLockVal.classList.toggle('is-ok', received);
+    }
     /* Dòng "tới nơi khoảng X" trên thẻ phải cùng nguồn với thước đo.
        Nếu engine đã tính ra số khác con số kịch bản, in số của engine. */
     const c1 = q('.cml1-card[data-obj="supplies"] .cml1-card-meta');
@@ -798,10 +857,10 @@ export function mountCml1({ container, engine, onNext } = {}) {
       tripEl.textContent = T('rulerDays', { n: '0' });
       verdict.textContent = T('rulerNoneHint');
       verdict.dataset.tone = 'none';
+      const mx = life > 0 ? life : 300;
       q('.cml1-ruler-fill').style.width = '0%';
-      q('.cml1-ruler-life').style.left = '0%';
+      q('.cml1-ruler-life').style.left = life > 0 ? '99.4%' : '0%';
       q('.cml1-ruler-trip').style.left = '0%';
-      const mx = Math.ceil(life / 100) * 100;
       q('.cml1-scale-max').textContent = T('rulerDays', { n: fmt(mx) });
       const mid0 = q('.cml1-scale-mid');
       mid0.textContent = T('rulerDays', { n: fmt(Math.round(mx / 2)) });
@@ -811,16 +870,17 @@ export function mountCml1({ container, engine, onNext } = {}) {
     }
 
     const trip = readDays();
-    /* Thang đo rộng hơn cả hai con số để hai vạch không bao giờ chạm
-       mép thanh, nhìn là thấy khoảng cách thật giữa hai mốc. */
-    const max = Math.max(trip, life) * 1.25;
-    const tripPct = Math.min(100, (trip / max) * 100);
-    const lifePct = Math.min(100, (life / max) * 100);
     const inTime = trip <= life;
+    /* Khi tàu tới kịp, mốc cuối bên phải của thước khớp đúng số ngày đồng đội
+       cầm cự được (ví dụ 292 ngày) thay vì làm tròn lên 300 ngày. Khi chuyến
+       bay vượt quá giới hạn, thang mở tới thời gian bay để thấy rõ phần trễ. */
+    const max = inTime ? (life > 0 ? life : trip) : Math.max(trip, life);
+    const tripPct = max > 0 ? Math.min(99.4, (trip / max) * 100) : 0;
+    const lifePct = max > 0 ? Math.min(99.4, (life / max) * 100) : 0;
 
     elRuler.dataset.state = inTime ? 'ok' : 'fail';
     tripEl.textContent = T('rulerDays', { n: fmt(trip, 1) });
-    q('.cml1-ruler-fill').style.width = tripPct.toFixed(2) + '%';
+    q('.cml1-ruler-fill').style.width = Math.min(100, max > 0 ? (trip / max) * 100 : 0).toFixed(2) + '%';
     q('.cml1-ruler-life').style.left = lifePct.toFixed(2) + '%';
     q('.cml1-ruler-trip').style.left = tripPct.toFixed(2) + '%';
     q('.cml1-scale-max').textContent = T('rulerDays', { n: fmt(Math.round(max)) });
@@ -879,9 +939,12 @@ export function mountCml1({ container, engine, onNext } = {}) {
     if (destroyed || received) return;
     received = true;
 
+    if (detail && Number.isFinite(detail.solsRemaining)) knownSols = detail.solsRemaining;
+    if (detail && Number.isFinite(detail.crewOnMars)) knownCrew = detail.crewOnMars;
     const st = readSols();
     const sols = detail && Number.isFinite(detail.solsRemaining) ? detail.solsRemaining : st.sols;
     const crew = detail && Number.isFinite(detail.crewOnMars) ? detail.crewOnMars : st.crew;
+    updateRuler();
 
     root.classList.add('is-locked');
     const tk1 = q('.cml1-tk[data-tk="1"]');
@@ -896,6 +959,11 @@ export function mountCml1({ container, engine, onNext } = {}) {
     later(() => addLog(T('log4'), 'log4'), 980);
 
     elScan.textContent = T('lockState');
+    const hudLockVal = q('[data-hud="lock"]');
+    if (hudLockVal) {
+      hudLockVal.textContent = T('hudLockOk');
+      hudLockVal.classList.add('is-ok');
+    }
 
     const ddStrength = q('[data-ro="strength"]');
     const ddSource = q('[data-ro="source"]');
@@ -984,6 +1052,14 @@ export function mountCml1({ container, engine, onNext } = {}) {
     if (ev.key === 'Escape' && !q('.cml1-modal').hidden) onModalClose();
   }
 
+  root.addEventListener('error', (ev) => {
+    const img = ev.target;
+    if (img && img.classList && img.classList.contains('cml1-card-img')) {
+      const box = img.closest('.cml1-card-art');
+      if (box) box.classList.add('no-art');
+    }
+  }, true);
+
   root.addEventListener('click', onCardClick);
   root.addEventListener('keydown', onCardKey);
   root.addEventListener('click', onInfoClick);
@@ -1005,6 +1081,18 @@ export function mountCml1({ container, engine, onNext } = {}) {
   if (!received) {
     elLog.innerHTML = '';
     addLog(T('logEmpty'), 'logEmpty');
+  }
+
+  if (typeof engine.subscribe === 'function') {
+    unsubState = engine.subscribe('state:changed', () => {
+      if (destroyed) return;
+      const stNow = readSols();
+      const alertBody = q('.cml1-alert-body');
+      const alertCrew = q('.cml1-alert-crew');
+      if (alertBody) alertBody.textContent = T('alertBody', { n: fmt(stNow.sols) });
+      if (alertCrew) alertCrew.textContent = T('alertCrew', { crew: fmt(stNow.crew) });
+      updateRuler();
+    });
   }
 
   unsubLang = onLangChange(() => {
@@ -1030,6 +1118,7 @@ export function mountCml1({ container, engine, onNext } = {}) {
       timers = [];
       window.removeEventListener('mars:sos-received', onSos);
       document.removeEventListener('keydown', onEsc);
+      if (unsubState) unsubState();
       if (unsubLang) unsubLang();
       root.remove();
     },

@@ -82,9 +82,11 @@
 
 .neg-situation {
   margin: 0;
+  padding-left: var(--st-gap-sm);
+  border-left: 2px solid var(--cyan-dim);
   font-size: var(--st-size-body);
   line-height: 1.62;
-  color: var(--tx);
+  color: var(--tx-bright);
   max-width: var(--st-measure);
 }
 
@@ -166,7 +168,102 @@
 .neg-role[data-status="strained"] .neg-bar-fill { background: var(--warn); }
 .neg-role[data-status="critical"] .neg-bar-fill { background: var(--fail); }
 .neg-role[data-status="mutiny"]   .neg-bar-fill { background: var(--fail); }
-.neg-role[data-favors="true"] .neg-role-name { color: var(--amber); }
+.neg-role[data-favors="true"] {
+  border-color: var(--amber-dim);
+  background: color-mix(in srgb, var(--amber) 8%, var(--bg-inset));
+  box-shadow: inset 0 1px 0 rgba(232, 163, 61, .16);
+}
+.neg-role[data-favors="true"] .neg-role-name {
+  color: var(--amber);
+  font-weight: 600;
+}
+.neg-role[data-favors="true"] .neg-role-name::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 8px var(--amber-glow);
+  vertical-align: middle;
+}
+
+/* ---------- khung chân dung phi hành đoàn ---------- */
+
+.neg-role-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.neg-role-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.neg-portrait {
+  flex: 0 0 auto;
+  display: block;
+  width: 56px;
+  height: 56px;
+  border-radius: 4px;
+  object-fit: cover;
+  object-position: center top;
+  background: var(--bg-void);
+  border: 1px solid var(--line-strong);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .08),
+    0 2px 8px rgba(0, 0, 0, .45);
+  overflow: hidden;
+  transition:
+    border-color var(--st-dur-move) var(--st-ease-out),
+    box-shadow var(--st-dur-move) var(--st-ease-out),
+    filter var(--st-dur-move) var(--st-ease-out);
+}
+
+.neg-portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+/* Vai trò được ưu ái: viền hổ phách phát sáng */
+.neg-role[data-favors="true"] .neg-portrait,
+.neg-portrait.is-favored,
+.neg-portrait[data-favors="true"] {
+  border-color: var(--amber);
+  box-shadow:
+    0 0 0 1px var(--amber-dim),
+    0 0 14px var(--amber-glow),
+    inset 0 0 8px var(--amber-glow);
+}
+
+/* Căng thẳng nhẹ */
+.neg-role[data-status="strained"] .neg-portrait,
+.neg-portrait[data-status="strained"] {
+  border-color: var(--warn);
+  filter: saturate(.88);
+}
+
+/* Tin cậy / tinh thần thấp: tối đi với viền đỏ cảnh báo */
+.neg-role[data-status="critical"] .neg-portrait,
+.neg-role[data-status="mutiny"] .neg-portrait,
+.neg-portrait.is-low,
+.neg-portrait[data-status="critical"],
+.neg-portrait[data-status="mutiny"] {
+  border-color: var(--fail);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--fail) 55%, transparent),
+    0 0 12px var(--fail-glow);
+  filter: saturate(.65) brightness(.84);
+}
 
 /* ---------- danh sách phương án ---------- */
 
@@ -180,6 +277,7 @@
 }
 
 .neg-opt {
+  position: relative;
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: start;
@@ -192,25 +290,40 @@
   color: var(--tx);
   background: var(--bg-raise);
   border: 1px solid var(--line-strong);
-  border-left: 2px solid var(--line-strong);
+  border-left: 3px solid var(--line-strong);
   border-radius: var(--st-radius);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
   cursor: pointer;
   transition:
     background-color var(--st-dur-move) linear,
     border-color var(--st-dur-move) linear,
+    box-shadow var(--st-dur-move) var(--st-ease-out),
     transform var(--st-dur-fast) var(--st-ease-out);
 }
 
 .neg-opt:hover,
 .neg-opt:focus-visible {
-  background: var(--bg-panel);
+  background: color-mix(in srgb, var(--amber) 6%, var(--bg-panel));
   border-color: var(--amber-dim);
   border-left-color: var(--amber);
+  box-shadow:
+    inset 3px 0 0 var(--amber),
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    0 4px 16px rgba(0, 0, 0, .32);
   outline: none;
 }
 
 .neg-opt:focus-visible {
-  box-shadow: 0 0 0 2px var(--amber-glow);
+  box-shadow:
+    inset 3px 0 0 var(--amber),
+    0 0 0 2px var(--amber-glow);
+}
+
+.neg-opt:hover .neg-opt-key,
+.neg-opt:focus-visible .neg-opt-key {
+  border-color: var(--amber);
+  background: var(--amber-glow);
+  color: var(--amber);
 }
 
 .neg-opt:active { transform: translateY(1px); }
@@ -378,6 +491,7 @@
 
   .neg-role-name { flex: 0 0 40%; }
   .neg-bar { flex: 1 1 auto; }
+  .neg-portrait { width: 44px; height: 44px; }
 
   .neg-opt {
     grid-template-columns: 1fr;
@@ -417,9 +531,28 @@
 @media (prefers-reduced-motion: reduce) {
   .neg-bar-fill,
   .neg-opt,
-  .neg-btn { transition: none; }
+  .neg-btn,
+  .neg-portrait { transition: none; }
 }
 
 html.motion-off .neg-bar-fill,
 html.motion-off .neg-opt,
-html.motion-off .neg-btn { transition: none; }
+html.motion-off .neg-btn,
+html.motion-off .neg-portrait { transition: none; }
+
+/* ---------- phím tắt gợi ý ---------- */
+
+.neg-opt-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  font-family: var(--st-font-mono);
+  font-size: var(--st-size-label);
+  font-weight: 600;
+  color: var(--amber);
+  background: var(--bg-inset);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--st-radius);
+}

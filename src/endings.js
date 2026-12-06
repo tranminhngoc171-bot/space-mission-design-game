@@ -23,6 +23,7 @@ import { t, getLang, onLangChange } from './i18n.js';
 import { getSettings } from './settings.js';
 import { playOneShotSfx } from './audio-sfx.js';
 import { clampMusicVolume } from './audio.js';
+import { recordEnding } from './achievements.js';
 
 const BASE = new URL('.', import.meta.url).href;
 const CSS_ID = 'endings-css';
@@ -539,6 +540,8 @@ export function showEnding(opts = {}) {
     return { close: () => {}, root: null };
   }
 
+  recordEnding(spec.id);
+
   injectCss();
 
   /* Chỉ một màn kết thúc tại một thời điểm. Mở cái thứ hai thì cái cũ
@@ -1001,6 +1004,8 @@ export const DEATH_CAUSE_TO_ENDING = {
   oxygen: 'hypoxia',
   water: 'dehydration',
   calories: 'starvation',
+  blackout: 'blackout',
+  power: 'blackout',
 };
 
 export function endingIdForCause(cause) {

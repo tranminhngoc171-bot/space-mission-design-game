@@ -159,6 +159,13 @@
 
   /* ---------- lớp phủ ---------- */
   --st-overlay:     rgba(7, 10, 14, .82);
+
+  /* ---------- HUD & đồng hồ ---------- */
+  --hud-dur-bar:    .32s;
+  --hud-dur-flash:  .55s;
+  --hud-dur-crit:   2.2s;
+  --clock-dur-flicker: 5.5s;
+  --clock-dur-tick: .22s;
 }
 
 /* ============================================================
@@ -202,6 +209,11 @@
     --st-dur-fast: 1ms;
     --st-dur-move: 1ms;
     --st-dur-slow: 1ms;
+    --hud-dur-bar: 1ms;
+    --hud-dur-flash: 1ms;
+    --hud-dur-crit: 1ms;
+    --clock-dur-flicker: 1ms;
+    --clock-dur-tick: 1ms;
   }
 }
 
@@ -215,6 +227,11 @@ html.motion-off {
   --st-dur-fast: 1ms;
   --st-dur-move: 1ms;
   --st-dur-slow: 1ms;
+  --hud-dur-bar: 1ms;
+  --hud-dur-flash: 1ms;
+  --hud-dur-crit: 1ms;
+  --clock-dur-flicker: 1ms;
+  --clock-dur-tick: 1ms;
 }
 
 /* ============================================================
@@ -222,4 +239,58 @@ html.motion-off {
    ============================================================ */
 html[data-quality="low"] {
   --art-vignette: 0;
+}
+
+/* ============================================================
+   Chế độ Tương phản cao (High Contrast) — bật qua Cài đặt.
+   ============================================================ */
+html.hc-on {
+  --bg-void:    #000000;
+  --bg-deep:    #05070c;
+  --bg-panel:   #0b1018;
+  --bg-raise:   #121a26;
+  --bg-inset:   #030508;
+  --tx-bright:  #ffffff;
+  --tx:         #e2ecf8;
+  --tx-soft:    #b8cbe0;
+  --tx-dim:     #9cb3cc;
+  --line:       #4f6680;
+  --line-strong:#7592b5;
+  --amber:      #ffba4d;
+  --cyan:       #6ce0f2;
+  --ok:         #7ce8a0;
+  --warn:       #ffda66;
+  --fail:       #ff7e66;
+}
+
+/* ============================================================
+   Thanh cuộn tối đồng bộ toàn hệ thống (không hiện thanh trắng Windows).
+   ============================================================ */
+html,
+body,
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--tx-dim);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
 }

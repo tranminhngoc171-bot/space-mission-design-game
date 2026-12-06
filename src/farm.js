@@ -24,6 +24,7 @@
 
 import { getLang, onLangChange } from './i18n.js';
 import { playClick } from './audio.js';
+import { BALANCE } from './hab-stats.js';
 
 /* ------------------------------------------------------------
    Chuỗi song ngữ. Không sửa i18n.js nên bảng chữ nằm ngay đây.
@@ -40,7 +41,7 @@ const STRINGS = {
     'res.water': 'Nước dùng chung',
     'res.seeds': 'Hạt',
     'res.waterVal': '{n} / 100',
-    'res.seedsVal': '{n} / 20',
+    'res.seedsVal': '{n}',
     'res.waterNote': 'Đây là nước của chính bạn. Tưới cây là uống bớt phần của mình.',
 
     'state.empty': 'Trống',
@@ -57,7 +58,8 @@ const STRINGS = {
     'note.noBoth': 'Hết cả nước lẫn hạt. Không gieo được khay nào.',
 
     'toast.sow': 'Đã gieo một khay. Tốn {n} nước dùng chung và 1 hạt.',
-    'toast.harvest': 'Thu được {kg} kg khoai.',
+    'toast.harvest': 'Thu được {kg} kg khoai và 2 mẫu hạt giống (+{san} tinh thần).',
+    'toast.tend': 'Đã chăm vườn hôm nay (+{san} tinh thần).',
     'toast.ripe': '{n} khay vừa chín.',
 
     'foot.ripe': '{n} khay chín',
@@ -67,7 +69,7 @@ const STRINGS = {
 
     'aria.plot': 'Khay {n}, {state}',
     'aria.water': 'Nước dùng chung còn {n} trên 100',
-    'aria.seeds': 'Hạt còn {n} trên 20',
+    'aria.seeds': 'Hạt còn {n} mẫu',
   },
 
   en: {
@@ -79,7 +81,7 @@ const STRINGS = {
     'res.water': 'Shared water',
     'res.seeds': 'Seeds',
     'res.waterVal': '{n} / 100',
-    'res.seedsVal': '{n} / 20',
+    'res.seedsVal': '{n}',
     'res.waterNote': 'This is your own drinking water. Irrigation comes out of it.',
 
     'state.empty': 'Empty',
@@ -96,7 +98,8 @@ const STRINGS = {
     'note.noBoth': 'No water and no seeds left. Nothing can be sown.',
 
     'toast.sow': 'One tray sown: {n} shared water and one seed spent.',
-    'toast.harvest': 'Harvested {kg} kg of potatoes.',
+    'toast.harvest': 'Harvested {kg} kg of potatoes and 2 seed samples (+{san} sanity).',
+    'toast.tend': 'Tended the grow bay today (+{san} sanity).',
     'toast.ripe': '{n} trays just ripened.',
 
     'foot.ripe': '{n} ripe trays',
@@ -106,7 +109,7 @@ const STRINGS = {
 
     'aria.plot': 'Tray {n}, {state}',
     'aria.water': 'Shared water {n} of 100 left',
-    'aria.seeds': 'Seeds {n} of 20 left',
+    'aria.seeds': 'Seeds {n} samples left',
   },
 };
 
@@ -128,7 +131,8 @@ const STORE_KEY = 'smdg.farm';
 const PLOT_COUNT = 12;
 const GROW_DAYS = 3;
 const SEED_COST = 1;
-const SEEDS_MAX = 20;
+const SEEDS_MAX = 12;
+const HARVEST_SEEDS = 2;
 const KG_MIN = 2.5;
 const KG_MAX = 3.5;
 
@@ -236,31 +240,10 @@ const SOIL = `
   <path class="farm-furrow" d="M17 42.5v6M32 42.5v6M47 42.5v6"/>`;
 
 const ART = {
-  empty: `<svg viewBox="0 0 64 56" aria-hidden="true" focusable="false">${SOIL}</svg>`,
-
-  planted: `<svg viewBox="0 0 64 56" aria-hidden="true" focusable="false">${SOIL}
-    <path class="farm-mound" d="M25 37c2.4-4 11.6-4 14 0z"/>
-    <path class="farm-stem" d="M32 36v-6.5"/>
-    <path class="farm-leaf" d="M32 31.5c-3.4-.5-5.5-2.7-5.7-5.9 3.4.2 5.3 2.3 5.7 5.9z"/>
-    <path class="farm-leaf" d="M32 29.6c2.6-.6 4.1-2.3 4.3-4.7-2.6.2-4 1.8-4.3 4.7z"/>
-  </svg>`,
-
-  grown: `<svg viewBox="0 0 64 56" aria-hidden="true" focusable="false">${SOIL}
-    <path class="farm-stem" d="M32 37V17"/>
-    <path class="farm-leaf" d="M32 30.4c-6-1.1-9-4.7-9.2-9.3 5.7-.6 8.8 3.1 9.2 9.3z"/>
-    <path class="farm-leaf" d="M32 27.2c5.4-.9 8.2-4.1 8.4-8.4-5.1-.6-8 2.9-8.4 8.4z"/>
-    <path class="farm-leaf" d="M32 21.4c-3.9-.8-5.9-3.1-6.1-6.1 3.6-.4 5.7 2 6.1 6.1z"/>
-  </svg>`,
-
-  ripe: `<svg viewBox="0 0 64 56" aria-hidden="true" focusable="false">${SOIL}
-    <path class="farm-stem" d="M32 37V12"/>
-    <path class="farm-leaf" d="M32 30.4c-6-1.1-9-4.7-9.2-9.3 5.7-.6 8.8 3.1 9.2 9.3z"/>
-    <path class="farm-leaf" d="M32 26.6c5.4-.9 8.2-4.1 8.4-8.4-5.1-.6-8 2.9-8.4 8.4z"/>
-    <path class="farm-leaf" d="M32 20c-3.9-.8-5.9-3.1-6.1-6.1 3.6-.4 5.7 2 6.1 6.1z"/>
-    <circle class="farm-tuber" cx="19.5" cy="40" r="4.2"/>
-    <circle class="farm-tuber" cx="44.5" cy="40" r="4.2"/>
-    <circle class="farm-tuber" cx="32" cy="42.4" r="5.2"/>
-  </svg>`,
+  empty: `<img class="farm-plot-img" src="${FARM_URL}assets/art/farm/farm-0-empty.webp" alt="" loading="lazy" decoding="async">`,
+  planted: `<img class="farm-plot-img" src="${FARM_URL}assets/art/farm/farm-1-sprout.webp" alt="" loading="lazy" decoding="async">`,
+  grown: `<img class="farm-plot-img" src="${FARM_URL}assets/art/farm/farm-2-growing.webp" alt="" loading="lazy" decoding="async">`,
+  ripe: `<img class="farm-plot-img" src="${FARM_URL}assets/art/farm/farm-3-harvest.webp" alt="" loading="lazy" decoding="async">`,
 };
 
 const WATER_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
@@ -289,8 +272,8 @@ function emptyPlot() {
 function freshState() {
   return {
     plots: Array.from({ length: PLOT_COUNT }, emptyPlot),
-    seeds: SEEDS_MAX,
     waterUsed: 0,
+    lastTendDay: 0,
   };
 }
 
@@ -321,11 +304,11 @@ function loadState() {
     return { state: st, plantedDay: Math.round(day) };
   });
 
-  blank.seeds = Number.isFinite(Number(raw.seeds))
-    ? clampNum(Math.round(Number(raw.seeds)), 0, SEEDS_MAX)
-    : SEEDS_MAX;
   blank.waterUsed = Number.isFinite(Number(raw.waterUsed))
     ? Math.max(0, Math.round(Number(raw.waterUsed)))
+    : 0;
+  blank.lastTendDay = Number.isFinite(Number(raw.lastTendDay))
+    ? Math.max(0, Math.round(Number(raw.lastTendDay)))
     : 0;
 
   return blank;
@@ -335,8 +318,8 @@ function saveState(state) {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify({
       plots: state.plots.map((p) => ({ state: p.state, plantedDay: p.plantedDay })),
-      seeds: state.seeds,
       waterUsed: state.waterUsed,
+      lastTendDay: state.lastTendDay || 0,
     }));
   } catch {
     /* Chế độ riêng tư chặn localStorage. Màn vẫn chạy, chỉ mất phần lưu. */
@@ -374,11 +357,17 @@ export function openFarm({ container, clock, stats, playerName = '', onClose, on
   const today = () => (clock && typeof clock.state === 'function' ? clock.state().day : 1);
   advancePlants(state, today());
 
-  /* Đọc nước từ chỉ số sinh tồn. Một nguồn duy nhất, không có bể riêng. */
+  /* Đọc nước và hạt giống từ chỉ số sinh tồn — một nguồn sự thật duy nhất. */
   function waterNow() {
     if (!stats || typeof stats.get !== 'function') return 0;
     const snap = stats.get();
     return Number.isFinite(snap && snap.water) ? snap.water : 0;
+  }
+
+  function seedsNow() {
+    if (!stats || typeof stats.getInventory !== 'function') return 0;
+    const inv = stats.getInventory();
+    return Number.isFinite(inv && inv.potato_seed) ? Math.max(0, inv.potato_seed) : 0;
   }
 
   /* ---------- khung DOM ---------- */
@@ -504,7 +493,7 @@ export function openFarm({ container, clock, stats, playerName = '', onClose, on
 
   function blockedReason() {
     const noWater = waterNow() < WATER_COST;
-    const noSeed = state.seeds < SEED_COST;
+    const noSeed = seedsNow() < SEED_COST;
     if (noWater && noSeed) return s('note.noBoth');
     if (noWater) {
       const short = waterShort();
@@ -567,18 +556,19 @@ export function openFarm({ container, clock, stats, playerName = '', onClose, on
     }
 
     const w = waterNow();
+    const seeds = seedsNow();
     const wPct = clampNum(w / WATER_MAX, 0, 1) * 100;
-    const sPct = clampNum(state.seeds / SEEDS_MAX, 0, 1) * 100;
+    const sPct = clampNum(seeds / SEEDS_MAX, 0, 1) * 100;
     waterFill.style.width = wPct.toFixed(1) + '%';
     seedFill.style.width = sPct.toFixed(1) + '%';
     waterVal.textContent = s('res.waterVal', { n: Math.round(w * 10) / 10 });
-    seedVal.textContent = s('res.seedsVal', { n: state.seeds });
+    seedVal.textContent = s('res.seedsVal', { n: seeds });
     waterM.classList.toggle('is-low', w < WATER_COST);
-    seedM.classList.toggle('is-low', state.seeds < SEED_COST);
+    seedM.classList.toggle('is-low', seeds < SEED_COST);
     /* Nhãn đọc màn hình phải theo cùng con số với thanh, nếu không
        trình đọc sẽ đọc lượng nước cũ sau khi vừa tưới. */
     waterM.setAttribute('aria-label', s('aria.water', { n: Math.round(w) }));
-    seedM.setAttribute('aria-label', s('aria.seeds', { n: state.seeds }));
+    seedM.setAttribute('aria-label', s('aria.seeds', { n: seeds }));
 
     if (blocked) {
       if (noteEl.textContent !== blocked) noteEl.textContent = blocked;
@@ -633,10 +623,23 @@ export function openFarm({ container, clock, stats, playerName = '', onClose, on
         paint(day);
         return;
       }
+      const spentSeed = (stats && typeof stats.spendItem === 'function')
+        ? stats.spendItem('potato_seed', SEED_COST)
+        : false;
+      if (!spentSeed) {
+        playClick();
+        showToast(s('note.noSeeds'));
+        paint(day);
+        return;
+      }
       plot.state = 'planted';
       plot.plantedDay = day;
-      state.seeds = clampNum(state.seeds - SEED_COST, 0, SEEDS_MAX);
       state.waterUsed += WATER_COST;
+      if (state.lastTendDay !== day && stats && typeof stats.addSanity === 'function') {
+        state.lastTendDay = day;
+        stats.addSanity(BALANCE.sanityGain.farmTend);
+        stats.save();
+      }
       saveState(state);
       playClick();
       paint(day);
@@ -647,16 +650,29 @@ export function openFarm({ container, clock, stats, playerName = '', onClose, on
     if (plot.state === 'ripe') {
       const kg = Math.round((KG_MIN + Math.random() * (KG_MAX - KG_MIN)) * 10) / 10;
       state.plots[i] = emptyPlot();
+      if (stats) {
+        if (typeof stats.addItems === 'function') stats.addItems([{ id: 'potato_seed', qty: HARVEST_SEEDS }]);
+        if (typeof stats.addSanity === 'function') stats.addSanity(BALANCE.sanityGain.harvest);
+        if (typeof stats.save === 'function') stats.save();
+      }
       saveState(state);
       playClick();
       paint(day);
-      showToast(s('toast.harvest', { kg: kg.toFixed(1) }));
+      showToast(s('toast.harvest', { kg: kg.toFixed(1), san: BALANCE.sanityGain.harvest }));
       if (typeof onHarvest === 'function') onHarvest({ kg, day });
       return;
     }
 
-    /* gieo rồi, chưa chín: nói rõ còn bao lâu thay vì im lặng */
+    /* gieo rồi, chưa chín: cho phép chăm vườn mỗi ngày một lần để hồi tinh thần */
     playClick();
+    if (state.lastTendDay !== day && stats && typeof stats.addSanity === 'function') {
+      state.lastTendDay = day;
+      stats.addSanity(BALANCE.sanityGain.farmTend);
+      stats.save();
+      saveState(state);
+      showToast(s('toast.tend', { san: BALANCE.sanityGain.farmTend }));
+      return;
+    }
     const left = Math.max(0, GROW_DAYS - clampNum(day - plot.plantedDay, 0, GROW_DAYS));
     showToast(tagFor(plot, day) + (left > 0 ? ' · ' + s('act.growing') : ''));
   }
@@ -754,11 +770,17 @@ export function openFarm({ container, clock, stats, playerName = '', onClose, on
 
   function paintWater() {
     const w = waterNow();
+    const seeds = seedsNow();
     const wPct = clampNum(w / WATER_MAX, 0, 1) * 100;
+    const sPct = clampNum(seeds / SEEDS_MAX, 0, 1) * 100;
     waterFill.style.width = wPct.toFixed(1) + '%';
+    seedFill.style.width = sPct.toFixed(1) + '%';
     waterVal.textContent = s('res.waterVal', { n: Math.round(w * 10) / 10 });
+    seedVal.textContent = s('res.seedsVal', { n: seeds });
     waterM.classList.toggle('is-low', w < WATER_COST);
+    seedM.classList.toggle('is-low', seeds < SEED_COST);
     waterM.setAttribute('aria-label', s('aria.water', { n: Math.round(w) }));
+    seedM.setAttribute('aria-label', s('aria.seeds', { n: seeds }));
 
     const blocked = blockedReason();
     if (blocked) {

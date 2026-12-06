@@ -4,7 +4,7 @@
 
    Ba phần nối tiếp nhau:
      1. BAY. Bản đồ quỹ đạo Hohmann 258,9 ngày. Dùng lại
-        createMissionViz của src/mission-viz.js. Chỉ khi không nạp
+        createMissionViz của mission-viz.js. Chỉ khi không nạp
         được module đó mới tự vẽ Canvas dự phòng theo cùng phong
         cách. Kèm dải số liệu thời gian thực: ngày, AU, km, trễ
         tín hiệu một chiều.
@@ -12,17 +12,28 @@
         hiệu ứng sóng lệnh từ Trái Đất sang Sao Hỏa, xin người trên
         mặt đất cắm đèn hiệu dẫn đường.
      3. HẠ CÁNH EDL. Bảy phút kinh hoàng, ba mốc: bung dù, bật động
-        cơ hãm, chạm đất. Sau đó là bảng tổng kết sứ mệnh.
+        cơ hãm, tiếp đất cáp tời. Sau đó là bảng tổng kết sứ mệnh.
 
    Quy tắc dự án:
      - đường dẫn lấy bằng new URL('.', import.meta.url).href
      - không dấu gạch dài trong chuỗi hiển thị
      - song ngữ Việt và Anh, chuỗi giữ trong chính file này
-     - màu lấy từ ../src/css/tokens.css
+     - màu lấy từ ../css/tokens.css
      - vùng bấm tối thiểu 44px, tôn trọng chế độ giảm chuyển động
    ============================================================ */
 
 import { getLang, onLangChange } from '../i18n.js';
+import { playUiConfirm, playUiToggle } from '../ui-sfx.js';
+import { mountEdlScene } from './feature-edl-scene.js';
+import {
+  ensureCrewCouncilCss,
+  loadCrewEvents,
+  createCrewSession,
+  pickCrewEvent,
+  openCrewCouncil,
+  mountCrewCohesionBar,
+  isMutinyState,
+} from './feature-crew-council.js';
 
 const BASE = new URL('.', import.meta.url).href;
 
@@ -32,7 +43,33 @@ const TRANSFER_DAYS = 258.9;
 const EARTH_MARS_PEAK_KM = 401000000;
 const LIGHT_KM_S = 299792.458;
 const COMMAND_AT = 0.75;          /* phần trăm quãng bay thì gửi lệnh */
-const STAGE_MS = 2000;            /* mỗi mốc EDL khoảng hai giây */
+const STAGE_MS = 2300;            /* mỗi mốc EDL khoảng 2,3 giây */
+const QTE_OPEN_AT = 0.06;
+const QTE_CLOSE_AT = 0.80;
+const COUNCIL_MILESTONES = [
+  { progress: 0.18, phase: 'cruise' },
+  { progress: 0.40, phase: 'cruise' },
+  { progress: 0.62, phase: 'approach' },
+];
+
+const CHATTER_MSGS = {
+  vi: [
+    { tag: '[DSN +4,2p trễ]', msg: 'Houston Flight: Xung quỹ đạo ổn định, dàn pin nạp 98%.' },
+    { tag: '[DSN +7,6p trễ]', msg: 'Đài Goldstone 70m: Khóa pha băng tần X thành công, đường truyền thông suốt.' },
+    { tag: '[DSN +11,4p trễ]', msg: 'Trạm Ares III: Chúng tôi vẫn giữ được nhà kính, đang chờ các bạn.' },
+    { tag: '[DSN +14,1p trễ]', msg: 'Y sinh Houston: Nhịp sinh học phi hành đoàn tốt, bức xạ dưới ngưỡng an toàn.' },
+    { tag: '[DSN +16,8p trễ]', msg: 'Tàu quỹ đạo MRO: Bầu trời vùng bãi đáp quang đãng, gió tầng thấp dưới 9 m/s.' },
+    { tag: '[DSN +19,3p trễ]', msg: 'Chỉ huy mặt đất Sao Hỏa: Pin đèn hiệu bãi đáp đã sạc đầy, sẵn sàng bắt sóng.' },
+  ],
+  en: [
+    { tag: '[DSN +4.2m delay]', msg: 'Houston Flight: Trajectory burn nominal, solar arrays charging at 98%.' },
+    { tag: '[DSN +7.6m delay]', msg: 'Goldstone 70m Dish: X-band carrier phase locked, optical nav link nominal.' },
+    { tag: '[DSN +11.4m delay]', msg: 'Ares III Outpost: We kept the greenhouse alive, standing by for your arrival.' },
+    { tag: '[DSN +14.1m delay]', msg: 'Houston Flight Surgeon: Crew vitals steady, radiation dose well below limits.' },
+    { tag: '[DSN +16.8m delay]', msg: 'MRO Relay Orbiter: Landing ellipse skies clear, surface wind shear under 9 m/s.' },
+    { tag: '[DSN +19.3m delay]', msg: 'Mars Surface Lead: Landing beacon cells fully charged, ready for uplink.' },
+  ],
+};
 
 /* ---------- chuỗi song ngữ ---------- */
 
@@ -63,8 +100,13 @@ const T = {
     speedUp: 'Tua nhanh hơn',
     play: 'Chạy tiếp',
     pause: 'Tạm dừng',
+    speedCtrlLabel: 'Tốc độ bay',
 
     cmdTitle: 'Sắp tới Sao Hỏa',
+    earthName: 'TRÁI ĐẤT',
+    marsName: 'SAO HỎA',
+    colReference: 'THAM CHIẾU',
+    colDesign: 'THIẾT KẾ',
     cmdBody: 'Trái Đất gửi lệnh yêu cầu người trên mặt đất cắm đèn hiệu dẫn đường.',
     cmdBodyEn: 'Earth is sending a command asking the crew on the ground to set up the landing beacon.',
     cmdNote: 'Sóng lệnh đi từ Trái Đất sang Sao Hỏa, mất khoảng {min} phút mỗi chiều. Không ai bấm nút được hai lần nếu sai.',
@@ -74,6 +116,10 @@ const T = {
     cmdAck: 'Đèn hiệu bãi đáp đã bật. Tàu bắt đầu vào khí quyển.',
     landNoBeaconWarn: 'Hạ cánh ngay là mạo hiểm: chưa có đèn hiệu, tàu sẽ đáp mù và rất dễ hỏng.',
     landNow: 'Hạ cánh ngay',
+    landRiskSub: 'Cảnh báo đáp mù: chưa có đèn hiệu bãi đáp, tàu sẽ hạ cánh mù và rất dễ gặp nạn.',
+    landConfirmMsg: 'Xác nhận hạ cánh mù không đèn hiệu? Không có mốc dẫn đường, tàu gần như chắc chắn hỏng khi chạm đất.',
+    landConfirmBtn: 'Xác nhận đáp mù',
+    landCancel: 'Quay lại bật đèn hiệu',
 
     edlTitle: 'Bảy phút kinh hoàng',
     edlTitleEn: 'Seven minutes of terror',
@@ -85,9 +131,15 @@ const T = {
     stage2: 'Kích hoạt động cơ hãm',
     stage2En: 'Retro engine burn',
     stage2Note: 'Lửa phụt xuống, động cơ đẩy ngược để tàu chậm dần.',
-    stage3: 'Chạm đất an toàn',
-    stage3En: 'Safe touchdown',
-    stage3Note: 'Bụi cuộn lên, tàu đứng yên trên mặt đất.',
+    stage3: 'Tiếp đất cáp tời',
+    stage3En: 'Skycrane touchdown',
+    stage3Note: 'Cáp tời hạ nhẹ khoang đáp, bụi cuộn lên khi chạm đất.',
+    qteStage1: '[SPACE] BUNG DÙ SIÊU ÂM',
+    qteStage2: '[SPACE] ĐỐT ĐỘNG CƠ HÃM',
+    qteStage3: '[SPACE] CẮT CÁP TIẾP ĐẤT',
+    qtePerfect: 'CHUẨN XÁC! SAI SỐ < 120 m',
+    qteAuto: 'TỰ ĐỘNG KÍCH HOẠT',
+    stageSynced: 'Chuẩn xác',
     speedLabel: 'Tốc độ',
     kmh: 'km/h',
     altLabel: 'Độ cao',
@@ -152,7 +204,12 @@ const T = {
     speedUp: 'Faster',
     play: 'Continue',
     pause: 'Pause',
+    speedCtrlLabel: 'Cruise speed',
     cmdTitle: 'Approaching Mars',
+    earthName: 'EARTH',
+    marsName: 'MARS',
+    colReference: 'REFERENCE',
+    colDesign: 'YOUR DESIGN',
     cmdBody: 'Earth is sending a command asking the crew on the ground to set up the landing beacon.',
     cmdBodyEn: 'Trái Đất gửi lệnh yêu cầu người trên mặt đất cắm đèn hiệu dẫn đường.',
     cmdNote: 'The command takes about {min} minutes each way. Nobody gets to press the button twice.',
@@ -162,6 +219,10 @@ const T = {
     cmdAck: 'Beacon is on. The craft is entering the atmosphere.',
     landNoBeaconWarn: 'Landing now is a gamble: with no beacon the ship lands blind and is very likely to crash.',
     landNow: 'Land now',
+    landRiskSub: 'Blind-landing risk: without the landing beacon, the craft lands blind and crash risk is extreme.',
+    landConfirmMsg: 'Confirm blind landing without beacon? Without a ground guide, the craft is very likely to crash on touchdown.',
+    landConfirmBtn: 'Confirm blind landing',
+    landCancel: 'Back, activate beacon',
     edlTitle: 'Seven minutes of terror',
     edlTitleEn: 'Bảy phút kinh hoàng',
     edlSub: 'The craft hits the Martian atmosphere. Everything must run on its own, nobody on Earth can help in time.',
@@ -172,9 +233,15 @@ const T = {
     stage2: 'Retro engine burn',
     stage2En: 'Kích hoạt động cơ hãm',
     stage2Note: 'Engines fire downward and push the craft to a stop.',
-    stage3: 'Safe touchdown',
-    stage3En: 'Chạm đất an toàn',
-    stage3Note: 'Dust rolls out and the craft settles on the ground.',
+    stage3: 'Skycrane touchdown',
+    stage3En: 'Tiếp đất cáp tời',
+    stage3Note: 'Bridle lowers the lander gently as dust rolls across the surface.',
+    qteStage1: '[SPACE] DEPLOY SUPERSONIC CHUTE',
+    qteStage2: '[SPACE] FIRE RETRO THRUSTERS',
+    qteStage3: '[SPACE] CUT SKYCRANE BRIDLE',
+    qtePerfect: 'BULLSEYE! DRIFT < 120 m',
+    qteAuto: 'AUTO-TRIGGERED',
+    stageSynced: 'Synced',
     speedLabel: 'Speed',
     kmh: 'km/h',
     altLabel: 'Altitude',
@@ -289,15 +356,15 @@ function delayMinutesFromKm(km) {
 
 /* ---------- module chính ---------- */
 
-export function mountExecution({ container, engine, onDone } = {}) {
+export function mountExecution({ container, engine, onDone, startCohesion } = {}) {
   if (!container) throw new Error('mountExecution cần container');
   injectCss();
+  ensureCrewCouncilCss();
 
   /* Chọn bảng theo ngôn ngữ đang bật (xem chú thích trong
      feature-cml4-checklist.js: bản cũ luôn đọc T.vi). */
   const lang = () => (getLang() === 'en' ? T.en : T.vi);
   const t = (key) => (lang()[key] != null ? lang()[key] : key);
-  const e = (key) => (T.en[key] != null ? T.en[key] : key);
 
   const root = document.createElement('section');
   root.className = 'exv';
@@ -306,13 +373,10 @@ export function mountExecution({ container, engine, onDone } = {}) {
     <header class="exv-head">
       <div class="exv-head-text">
         <p class="exv-tag">
-          <span class="exv-tag-step">${esc(getLang() === 'en' ? t('tagEn') : t('tag'))}</span>
-          <span class="exv-tag-sep" aria-hidden="true"></span>
-          <span class="exv-tag-en">${esc(getLang() === 'en' ? t('tag') : t('tagEn'))}</span>
+          <span class="exv-tag-step">${esc(t('tag'))}</span>
         </p>
         <h2 class="exv-title">
-          <span class="exv-title-vi">${esc(getLang() === 'en' ? t('titleEn') : t('title'))}</span>
-          <span class="exv-title-en">${esc(getLang() === 'en' ? t('title') : t('titleEn'))}</span>
+          <span class="exv-title-vi">${esc(t('title'))}</span>
         </h2>
       </div>
       <ol class="exv-chips" aria-label="${esc(t('title'))}">
@@ -323,25 +387,47 @@ export function mountExecution({ container, engine, onDone } = {}) {
       </ol>
     </header>
 
+    <div class="exv-scene-host"></div>
+
     <!-- PHẦN 1: BAY -->
     <section class="exv-phase exv-phase-cruise" data-phase="cruise">
       <div class="exv-strip">
         <div class="exv-strip-block">
-          <span class="exv-strip-k">${esc(getLang() === 'en' ? t('dayEn') : t('dayLabel'))}<em>${esc(getLang() === 'en' ? t('dayLabel') : t('dayEn'))}</em></span>
-          <span class="exv-strip-v"><b data-out="day">0,0</b><i>${esc(t('ofDays'))}</i></span>
+          <span class="exv-strip-k" data-lbl="dayLabel">${esc(t('dayLabel'))}</span>
+          <span class="exv-strip-v"><b data-out="day">0,0</b><i data-lbl="ofDays">${esc(t('ofDays'))}</i></span>
         </div>
         <div class="exv-strip-block">
-          <span class="exv-strip-k">${esc(t('distanceLabel'))}</span>
-          <span class="exv-strip-v"><b data-out="au">0,000</b><i>AU</i><u data-out="km">0</u><i>km</i></span>
+          <span class="exv-strip-k" data-lbl="distanceLabel">${esc(t('distanceLabel'))}</span>
+          <span class="exv-strip-v"><b data-out="au">0,000</b><i>AU</i><span class="exv-strip-km"><u data-out="km">0</u><i>km</i></span></span>
         </div>
         <div class="exv-strip-block is-delay">
-          <span class="exv-strip-k">${esc(getLang() === 'en' ? t('delayEn') : t('delayLabel'))}<em>${esc(getLang() === 'en' ? t('delayLabel') : t('delayEn'))}</em></span>
-          <span class="exv-strip-v"><b data-out="delay">0,0</b><i>${esc(t('minutes'))}</i></span>
+          <span class="exv-strip-k" data-lbl="delayLabel">${esc(t('delayLabel'))}</span>
+          <span class="exv-strip-v"><b data-out="delay">0,0</b><i data-lbl="minutes">${esc(t('minutes'))}</i></span>
         </div>
         <div class="exv-strip-block is-prog">
-          <div class="exv-bar"><span class="exv-bar-fill" data-out="fill"></span><span class="exv-bar-mark" data-out="mark" aria-hidden="true"></span></div>
-          <span class="exv-strip-k is-small"><span data-out="pct">0</span>% · ${esc(t('etaLabel'))} <b data-out="eta">258,9</b> ${esc(t('ofDays'))}</span>
+          <div class="exv-bar">
+            <span class="exv-bar-fill" data-out="fill"></span>
+            <span class="exv-bar-milestone" data-milestone="0" style="left:18%" aria-hidden="true"></span>
+            <span class="exv-bar-milestone" data-milestone="1" style="left:40%" aria-hidden="true"></span>
+            <span class="exv-bar-milestone" data-milestone="2" style="left:62%" aria-hidden="true"></span>
+            <span class="exv-bar-mark" data-out="mark" aria-hidden="true"></span>
+          </div>
+          <span class="exv-strip-k is-small" data-out="etaLine"><span data-out="pct">0</span>% · ${esc(t('etaLabel'))} <b data-out="eta">258,9</b> ${esc(t('ofDays'))}</span>
         </div>
+      </div>
+      <div class="exv-cruise-bar">
+        <div class="exv-crew-host"></div>
+        <div class="exv-speed-ctrl" role="group" aria-label="${esc(t('speedCtrlLabel'))}">
+          <span class="exv-speed-label" data-out="speedCtrlLabel">${esc(t('speedCtrlLabel'))}</span>
+          <button type="button" class="exv-speed-btn" data-speed="1" aria-pressed="false">1x</button>
+          <button type="button" class="exv-speed-btn is-active" data-speed="5" aria-pressed="true" title="${esc(t('speedUp'))}">5x</button>
+          <button type="button" class="exv-speed-btn is-play" data-act="toggle-play" aria-pressed="false">${esc(t('pause'))}</button>
+        </div>
+      </div>
+      <div class="exv-chatter" data-out="chatterBar" role="status" aria-live="off">
+        <span class="exv-chatter-dot" aria-hidden="true"></span>
+        <span class="exv-chatter-tag" data-out="chatterTag"></span>
+        <span class="exv-chatter-msg" data-out="chatterMsg"></span>
       </div>
       <div class="exv-viz-host"></div>
       <p class="exv-fallback-note" hidden></p>
@@ -375,27 +461,33 @@ export function mountExecution({ container, engine, onDone } = {}) {
             <circle class="exv-planet-ring" cx="72" cy="188" r="41" fill="none"></circle>
             <circle class="exv-planet" cx="568" cy="188" r="26" fill="url(#exv-mars-grad)"></circle>
             <circle class="exv-planet-ring" cx="568" cy="188" r="33" fill="none"></circle>
-            <text class="exv-planet-name" x="72" y="246" text-anchor="middle">TRÁI ĐẤT · EARTH</text>
-            <text class="exv-planet-name" x="568" y="246" text-anchor="middle">SAO HỎA · MARS</text>
+            <text class="exv-planet-name" x="72" y="246" text-anchor="middle">${esc(t('earthName'))}</text>
+            <text class="exv-planet-name" x="568" y="246" text-anchor="middle">${esc(t('marsName'))}</text>
           </svg>
         </div>
         <div class="exv-cmd-text">
           <h3 class="exv-cmd-title">
-            <span>${esc(t('cmdTitle'))}</span>
-            <em>${esc(e('cmdTitle'))}</em>
+            <span data-lbl="cmdTitle">${esc(t('cmdTitle'))}</span>
           </h3>
-          <p class="exv-cmd-body">${esc(t('cmdBody'))}</p>
-          <p class="exv-cmd-body is-en">${esc(e('cmdBody'))}</p>
+          <p class="exv-cmd-body" data-lbl="cmdBody">${esc(t('cmdBody'))}</p>
           <p class="exv-cmd-note" data-out="cmdNote"></p>
           <div class="exv-cmd-progress" aria-hidden="true"><span data-out="cmdFill"></span></div>
           <button type="button" class="exv-btn is-primary" data-act="beacon">
             <span>${esc(t('cmdButton'))}</span>
-            <em>${esc(e('cmdButton'))}</em>
           </button>
-          <button type="button" class="exv-btn exv-btn-ghost" data-act="land-now">
-            <span>${esc(t('landNow'))}</span>
-            <em>${esc(e('landNow'))}</em>
-          </button>
+          <div class="exv-land-wrap">
+            <button type="button" class="exv-btn exv-btn-ghost" data-act="land-now" aria-expanded="false">
+              <span>${esc(t('landNow'))}</span>
+            </button>
+            <p class="exv-cmd-risk" data-out="landRisk">${esc(t('landRiskSub'))}</p>
+            <div class="exv-land-confirm" data-out="landConfirm" hidden role="alertdialog" aria-labelledby="exv-land-confirm-msg">
+              <p class="exv-land-confirm-msg" id="exv-land-confirm-msg">${esc(t('landConfirmMsg'))}</p>
+              <div class="exv-land-confirm-actions">
+                <button type="button" class="exv-btn" data-act="land-cancel">${esc(t('landCancel'))}</button>
+                <button type="button" class="exv-btn exv-btn-danger" data-act="land-confirm">${esc(t('landConfirmBtn'))}</button>
+              </div>
+            </div>
+          </div>
           <p class="exv-cmd-ack" data-out="ack" hidden></p>
         </div>
       </div>
@@ -406,7 +498,6 @@ export function mountExecution({ container, engine, onDone } = {}) {
       <div class="exv-edl-head">
         <h3 class="exv-edl-title">
           <span>${esc(t('edlTitle'))}</span>
-          <em>${esc(t('edlTitleEn'))}</em>
           <u>${esc(t('edlNasa'))}</u>
         </h3>
         <p class="exv-edl-sub">${esc(t('edlSub'))}</p>
@@ -434,7 +525,6 @@ export function mountExecution({ container, engine, onDone } = {}) {
             <span class="exv-stage-no" aria-hidden="true">1</span>
             <div class="exv-stage-text">
               <b>${esc(t('stage1'))}</b>
-              <em>${esc(t('stage1En'))}</em>
               <p>${esc(t('stage1Note'))}</p>
             </div>
             <span class="exv-stage-speed" data-out="s1">1500 → 400</span>
@@ -444,7 +534,6 @@ export function mountExecution({ container, engine, onDone } = {}) {
             <span class="exv-stage-no" aria-hidden="true">2</span>
             <div class="exv-stage-text">
               <b>${esc(t('stage2'))}</b>
-              <em>${esc(t('stage2En'))}</em>
               <p>${esc(t('stage2Note'))}</p>
             </div>
             <span class="exv-stage-speed" data-out="s2">400 → 20</span>
@@ -454,7 +543,6 @@ export function mountExecution({ container, engine, onDone } = {}) {
             <span class="exv-stage-no" aria-hidden="true">3</span>
             <div class="exv-stage-text">
               <b>${esc(t('stage3'))}</b>
-              <em>${esc(t('stage3En'))}</em>
               <p>${esc(t('stage3Note'))}</p>
             </div>
             <span class="exv-stage-speed" data-out="s3">20 → 0</span>
@@ -470,7 +558,6 @@ export function mountExecution({ container, engine, onDone } = {}) {
         <span class="exv-sum-badge">${esc(t('landed'))}</span>
         <h3 class="exv-sum-title">
           <span>${esc(t('sumTitle'))}</span>
-          <em>${esc(t('sumTitleEn'))}</em>
         </h3>
       </div>
       <table class="exv-table">
@@ -488,11 +575,9 @@ export function mountExecution({ container, engine, onDone } = {}) {
       <div class="exv-sum-actions">
         <button type="button" class="exv-btn" data-act="replay">
           <span>${esc(t('replay'))}</span>
-          <em>${esc(t('replayEn'))}</em>
         </button>
         <button type="button" class="exv-btn is-primary" data-act="finish">
           <span>${esc(t('finish'))}</span>
-          <em>${esc(t('finishEn'))}</em>
         </button>
       </div>
     </section>
@@ -508,7 +593,38 @@ export function mountExecution({ container, engine, onDone } = {}) {
     summary: root.querySelector('[data-phase="summary"]'),
   };
   const vizHost = root.querySelector('.exv-viz-host');
+  const crewHost = root.querySelector('.exv-crew-host');
+  const speedCtrl = root.querySelector('.exv-speed-ctrl');
+  const sceneHost = root.querySelector('.exv-scene-host');
+  const edlScene = sceneHost ? mountEdlScene(sceneHost) : null;
+  let qteWrap = null;
+  let qteBtn = null;
+  let qteLabelEl = null;
+  let qteCursorEl = null;
+  let qteBadgeEl = null;
+  if (edlScene && sceneHost) {
+    root.classList.add('has-edl-scene');
+    qteWrap = document.createElement('div');
+    qteWrap.className = 'exv-edl-qte';
+    qteWrap.hidden = true;
+    qteWrap.innerHTML = `
+      <button type="button" class="exv-qte-btn" data-act="edl-qte">
+        <span class="exv-qte-label" data-out="qteLabel"></span>
+        <span class="exv-qte-track" aria-hidden="true">
+          <span class="exv-qte-zone"></span>
+          <span class="exv-qte-cursor" data-out="qteCursor"></span>
+        </span>
+      </button>
+      <div class="exv-qte-badge" data-out="qteBadge" hidden role="status" aria-live="polite"></div>
+    `;
+    sceneHost.appendChild(qteWrap);
+    qteBtn = qteWrap.querySelector('[data-act="edl-qte"]');
+    qteLabelEl = qteWrap.querySelector('[data-out="qteLabel"]');
+    qteCursorEl = qteWrap.querySelector('[data-out="qteCursor"]');
+    qteBadgeEl = qteWrap.querySelector('[data-out="qteBadge"]');
+  }
   const fallbackNote = root.querySelector('.exv-fallback-note');
+  const milestoneMarks = Array.from(root.querySelectorAll('.exv-bar-milestone'));
   const out = {
     day: root.querySelector('[data-out="day"]'),
     au: root.querySelector('[data-out="au"]'),
@@ -518,8 +634,16 @@ export function mountExecution({ container, engine, onDone } = {}) {
     mark: root.querySelector('[data-out="mark"]'),
     pct: root.querySelector('[data-out="pct"]'),
     eta: root.querySelector('[data-out="eta"]'),
+    etaLine: root.querySelector('[data-out="etaLine"]'),
+    speedCtrlLabel: root.querySelector('[data-out="speedCtrlLabel"]'),
+    chatterBar: root.querySelector('[data-out="chatterBar"]'),
+    chatterTag: root.querySelector('[data-out="chatterTag"]'),
+    chatterMsg: root.querySelector('[data-out="chatterMsg"]'),
     cmdNote: root.querySelector('[data-out="cmdNote"]'),
     cmdFill: root.querySelector('[data-out="cmdFill"]'),
+    landRisk: root.querySelector('[data-out="landRisk"]'),
+    landConfirm: root.querySelector('[data-out="landConfirm"]'),
+    landConfirmMsg: root.querySelector('#exv-land-confirm-msg'),
     ack: root.querySelector('[data-out="ack"]'),
     speed: root.querySelector('[data-out="speed"]'),
     alt: root.querySelector('[data-out="alt"]'),
@@ -532,8 +656,13 @@ export function mountExecution({ container, engine, onDone } = {}) {
     rows: root.querySelector('[data-out="rows"]'),
     verdict: root.querySelector('[data-out="verdict"]'),
   };
+  const btnSpeed1 = root.querySelector('.exv-speed-btn[data-speed="1"]');
+  const btnSpeed5 = root.querySelector('.exv-speed-btn[data-speed="5"]');
+  const btnTogglePlay = root.querySelector('[data-act="toggle-play"]');
   const btnBeacon = root.querySelector('[data-act="beacon"]');
   const btnLandNow = root.querySelector('[data-act="land-now"]');
+  const btnLandCancel = root.querySelector('[data-act="land-cancel"]');
+  const btnLandConfirm = root.querySelector('[data-act="land-confirm"]');
   const btnReplay = root.querySelector('[data-act="replay"]');
   const btnFinish = root.querySelector('[data-act="finish"]');
   const edlCanvas = root.querySelector('.exv-edl-canvas');
@@ -543,6 +672,7 @@ export function mountExecution({ container, engine, onDone } = {}) {
 
   /* ---------- trạng thái ---------- */
 
+  const initCohesion = Number.isFinite(Number(startCohesion)) ? Number(startCohesion) : 70;
   let motionOn = readMotion();
   let destroyed = false;
   let phase = 'cruise';
@@ -555,6 +685,79 @@ export function mountExecution({ container, engine, onDone } = {}) {
   let stageTimers = [];
   let waveRaf = 0;
   let lastFrame = { day: 0, progress: 0, distanceKm: 0, delayMinutes: 0 };
+
+  let crewSession = createCrewSession({ events: [], startCohesion: initCohesion });
+  const cohesionBar = crewHost ? mountCrewCohesionBar({ container: crewHost, state: crewSession }) : null;
+  let eventsLoaded = false;
+  let eventsLoadFailed = false;
+  let milestoneIndex = 0;
+  let councilOpen = false;
+  let councilHandle = null;
+  let pendingMilestone = false;
+  let failed = false;
+  let failedTriggered = false;
+  let cruiseSpeed = 5;
+  let cruisePaused = false;
+  let chatterIdx = 0;
+  let chatterTimer = 0;
+  let blackoutDispatched = false;
+
+  function emitEdlBlackout(active) {
+    const next = Boolean(active);
+    if (blackoutDispatched === next) return;
+    blackoutDispatched = next;
+    try {
+      if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+        window.dispatchEvent(new CustomEvent('p2:edl-blackout', { detail: { active: next } }));
+      }
+    } catch {
+      /* bỏ qua */
+    }
+  }
+
+  function renderChatter(animate = false) {
+    if (!out.chatterTag || !out.chatterMsg) return;
+    const list = getLang() === 'en' ? CHATTER_MSGS.en : CHATTER_MSGS.vi;
+    const item = list[chatterIdx % list.length];
+    if (!item) return;
+    if (animate && readMotion() && out.chatterBar) {
+      out.chatterBar.classList.add('is-swapping');
+      setTimeout(() => {
+        if (destroyed) return;
+        out.chatterTag.textContent = item.tag;
+        out.chatterMsg.textContent = item.msg;
+        out.chatterBar.classList.remove('is-swapping');
+      }, 140);
+    } else {
+      out.chatterTag.textContent = item.tag;
+      out.chatterMsg.textContent = item.msg;
+    }
+  }
+
+  function startChatterTicker() {
+    if (chatterTimer) clearInterval(chatterTimer);
+    renderChatter(false);
+    chatterTimer = setInterval(() => {
+      if (destroyed || phase !== 'cruise' || cruisePaused || councilOpen || failed) return;
+      chatterIdx = (chatterIdx + 1) % CHATTER_MSGS.vi.length;
+      renderChatter(true);
+    }, 4200);
+  }
+
+  const eventsReady = loadCrewEvents()
+    .then((list) => {
+      if (destroyed) return [];
+      eventsLoaded = true;
+      if (!crewSession.order.length) {
+        crewSession = createCrewSession({ events: list, startCohesion: crewSession.cohesion });
+        if (cohesionBar) cohesionBar.update(crewSession);
+      }
+      return list;
+    })
+    .catch(() => {
+      eventsLoadFailed = true;
+      return [];
+    });
 
   /* ---------- chuyển phần ---------- */
 
@@ -576,6 +779,39 @@ export function mountExecution({ container, engine, onDone } = {}) {
         else chip.removeAttribute('aria-current');
       }
     });
+    const innerScroller = root.closest('.p2-stage-inner');
+    if (innerScroller) innerScroller.scrollTop = 0;
+    const stageScroller = root.closest('.p2-stage');
+    if (stageScroller) stageScroller.scrollTop = 0;
+    if (qteWrap && name !== 'edl') {
+      qteWrap.hidden = true;
+    }
+    if (name !== 'edl') {
+      emitEdlBlackout(false);
+    }
+    if (edlScene) {
+      if (name === 'summary') {
+        edlScene.setState({ phase: 'summary', edlStage: 3, milestone: 3, progress: 1, velocity: 0, altitude: 0 });
+      } else if (name === 'command') {
+        const p = clamp(lastFrame.progress || COMMAND_AT, 0, 1);
+        edlScene.setState({
+          phase: 'command',
+          progress: p,
+          velocity: 28.4 - p * 6.2,
+          altitude: Math.max(1000, (1 - p) * 225000000),
+        });
+      } else if (name === 'edl') {
+        edlScene.setState({ phase: 'edl', edlStage: Math.max(1, edl.stage || 1), milestone: Math.max(1, edl.stage || 1), progress: edl.t || 0, velocity: edl.speed, altitude: edl.alt });
+      } else {
+        const p = clamp(lastFrame.progress || 0, 0, 1);
+        edlScene.setState({
+          phase: 'cruise',
+          progress: p,
+          velocity: 28.4 - p * 6.2,
+          altitude: Math.max(1000, (1 - p) * 225000000),
+        });
+      }
+    }
   }
 
   /* ---------- PHẦN 1: bản đồ quỹ đạo ---------- */
@@ -599,14 +835,194 @@ export function mountExecution({ container, engine, onDone } = {}) {
       out.mark.style.left = (COMMAND_AT * 100).toFixed(2) + '%';
       out.mark.classList.toggle('is-passed', progress >= COMMAND_AT);
     }
+    milestoneMarks.forEach((mark, i) => {
+      const m = COUNCIL_MILESTONES[i];
+      if (!m) return;
+      mark.classList.toggle('is-passed', progress >= m.progress);
+    });
     out.fill.classList.toggle('is-past-mark', progress >= COMMAND_AT);
+    if (edlScene && (phase === 'cruise' || phase === 'command')) {
+      edlScene.setState({
+        phase,
+        progress,
+        velocity: 28.4 - progress * 6.2,
+        altitude: Math.max(1000, (1 - progress) * 225000000),
+      });
+    }
+  }
+
+  function syncSpeedUi() {
+    const pausedNow = cruisePaused || councilOpen;
+    if (btnSpeed1) {
+      btnSpeed1.classList.toggle('is-active', cruiseSpeed === 1);
+      btnSpeed1.setAttribute('aria-pressed', cruiseSpeed === 1 ? 'true' : 'false');
+      btnSpeed1.disabled = councilOpen || failed;
+    }
+    if (btnSpeed5) {
+      btnSpeed5.classList.toggle('is-active', cruiseSpeed === 5);
+      btnSpeed5.setAttribute('aria-pressed', cruiseSpeed === 5 ? 'true' : 'false');
+      btnSpeed5.disabled = councilOpen || failed;
+    }
+    if (btnTogglePlay) {
+      btnTogglePlay.classList.toggle('is-paused', pausedNow);
+      btnTogglePlay.setAttribute('aria-pressed', pausedNow ? 'true' : 'false');
+      btnTogglePlay.textContent = pausedNow ? t('play') : t('pause');
+      btnTogglePlay.disabled = councilOpen || failed;
+    }
+  }
+
+  function pauseCruise() {
+    if (viz && typeof viz.pause === 'function') viz.pause();
+    if (vizFallback) vizFallback.pause();
+  }
+
+  function resumeCruise() {
+    if (destroyed || commandShown || councilOpen || failed || cruisePaused) return;
+    if (viz && typeof viz.resume === 'function') viz.resume();
+    if (vizFallback) vizFallback.resume();
+  }
+
+  function setCruiseSpeed(mult) {
+    const m = Number(mult) === 1 ? 1 : 5;
+    cruiseSpeed = m;
+    if (viz && typeof viz.setSpeed === 'function') viz.setSpeed(m);
+    if (vizFallback && typeof vizFallback.setSpeed === 'function') vizFallback.setSpeed(m);
+    syncSpeedUi();
+  }
+
+  function toggleCruisePause() {
+    if (destroyed || commandShown || councilOpen || failed) return;
+    cruisePaused = !cruisePaused;
+    if (cruisePaused) pauseCruise();
+    else resumeCruise();
+    syncSpeedUi();
+  }
+
+  function closeActiveCouncil() {
+    councilOpen = false;
+    pendingMilestone = false;
+    if (councilHandle && typeof councilHandle.destroy === 'function') {
+      try { councilHandle.destroy(); } catch { /* ignore */ }
+    }
+    councilHandle = null;
+  }
+
+  function triggerMutinyFailure() {
+    if (destroyed || failedTriggered) return;
+    failedTriggered = true;
+    failed = true;
+    closeActiveCouncil();
+    stopCruise();
+    syncSpeedUi();
+
+    let handled = false;
+    if (engine && typeof engine.forceFailure === 'function') {
+      try {
+        const res = engine.forceFailure('mutiny');
+        if (res) handled = true;
+      } catch {
+        handled = false;
+      }
+    }
+    if (!handled) {
+      try {
+        window.dispatchEvent(new CustomEvent('mission:failed', {
+          detail: {
+            reason: 'mutiny',
+            endingId: 'mutiny',
+            cohesion: crewSession ? crewSession.cohesion : 0,
+            turns: crewSession ? crewSession.turn : 0,
+          },
+        }));
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  function openMilestone(milestone) {
+    if (destroyed || commandShown || councilOpen || failed || pendingMilestone) return;
+    pendingMilestone = true;
+    councilOpen = true;
+    pauseCruise();
+    syncSpeedUi();
+
+    const targetDay = milestone.progress * TRANSFER_DAYS;
+    if (viz && typeof viz.setDay === 'function' && (lastFrame.day || 0) > targetDay + 0.05) {
+      viz.setDay(targetDay);
+    }
+    if (vizFallback && (lastFrame.day || 0) > targetDay + 0.05) {
+      vizFallback.setDay(targetDay);
+    }
+
+    const showModal = () => {
+      pendingMilestone = false;
+      if (destroyed || commandShown || failed) {
+        councilOpen = false;
+        syncSpeedUi();
+        return;
+      }
+      const prefPhases = milestone.phase === 'approach'
+        ? ['approach', 'cruise']
+        : ['cruise', 'approach'];
+      const ev = pickCrewEvent(crewSession, prefPhases);
+      if (!ev) {
+        councilOpen = false;
+        syncSpeedUi();
+        resumeCruise();
+        return;
+      }
+
+      const innerScroller = root.closest('.p2-stage-inner');
+      if (innerScroller) innerScroller.scrollTop = 0;
+      const stageScroller = root.closest('.p2-stage');
+      if (stageScroller) stageScroller.scrollTop = 0;
+
+      councilHandle = openCrewCouncil({
+        container: root,
+        event: ev,
+        cohesion: crewSession.cohesion,
+        state: crewSession,
+        onChoiceApplied() {
+          if (cohesionBar) cohesionBar.update(crewSession);
+        },
+        onChoose() {
+          councilHandle = null;
+          councilOpen = false;
+          if (destroyed) return;
+          if (cohesionBar) cohesionBar.update(crewSession);
+          if (isMutinyState(crewSession)) {
+            triggerMutinyFailure();
+            return;
+          }
+          syncSpeedUi();
+          resumeCruise();
+        },
+      });
+    };
+
+    if (eventsLoaded || eventsLoadFailed) {
+      showModal();
+    } else {
+      eventsReady.then(showModal);
+    }
   }
 
   function onFrame(frame) {
     if (destroyed) return;
     lastFrame = Object.assign({}, lastFrame, frame);
     paintStrip(lastFrame);
-    if (!commandShown && phase === 'cruise' && (frame.progress || 0) >= COMMAND_AT) {
+    if (phase !== 'cruise' || commandShown || councilOpen || failed || pendingMilestone) return;
+
+    const prog = frame.progress || 0;
+    if (milestoneIndex < COUNCIL_MILESTONES.length && prog >= COUNCIL_MILESTONES[milestoneIndex].progress) {
+      const milestone = COUNCIL_MILESTONES[milestoneIndex];
+      milestoneIndex += 1;
+      openMilestone(milestone);
+      return;
+    }
+
+    if (prog >= COMMAND_AT) {
       enterCommand();
     }
   }
@@ -626,7 +1042,8 @@ export function mountExecution({ container, engine, onDone } = {}) {
     let h = 0;
     let dpr = 1;
     let day = 0;
-    let playing = true;
+    let speedMult = cruiseSpeed;
+    let playing = !cruisePaused && !councilOpen;
     let raf = 0;
     let lastTs = 0;
 
@@ -736,7 +1153,7 @@ export function mountExecution({ container, engine, onDone } = {}) {
       const dt = Math.min(0.12, (ts - lastTs) / 1000);
       lastTs = ts;
       if (!playing) return;
-      day += dt * 2 * 4;
+      day += dt * 2 * speedMult;
       if (day >= TRANSFER_DAYS) day = TRANSFER_DAYS;
       draw();
       onFrame({
@@ -746,7 +1163,14 @@ export function mountExecution({ container, engine, onDone } = {}) {
       });
     }
 
-    const ro = new ResizeObserver(resize);
+    let roRaf = 0;
+    const ro = new ResizeObserver(() => {
+      if (roRaf) cancelAnimationFrame(roRaf);
+      roRaf = requestAnimationFrame(() => {
+        roRaf = 0;
+        if (!destroyed) resize();
+      });
+    });
     ro.observe(wrap);
     resize();
     raf = requestAnimationFrame(tick);
@@ -755,6 +1179,10 @@ export function mountExecution({ container, engine, onDone } = {}) {
       setDay(v) {
         day = clamp(Number(v) || 0, 0, TRANSFER_DAYS);
         draw();
+      },
+      setSpeed(m) {
+        const val = Number(m);
+        if (Number.isFinite(val) && val > 0) speedMult = val;
       },
       pause() {
         playing = false;
@@ -767,6 +1195,7 @@ export function mountExecution({ container, engine, onDone } = {}) {
       },
       destroy() {
         cancelAnimationFrame(raf);
+        if (roRaf) cancelAnimationFrame(roRaf);
         ro.disconnect();
         wrap.remove();
       },
@@ -776,6 +1205,7 @@ export function mountExecution({ container, engine, onDone } = {}) {
   function startCruise() {
     /* Thử nạp module bản đồ thật. Nạp động để trang vẫn chạy được
        khi file chưa có, và để lỗi mạng không làm hỏng cả bước. */
+    syncSpeedUi();
     import('../mission-viz.js')
       .then((mod) => {
         if (destroyed || !mod || typeof mod.createMissionViz !== 'function') {
@@ -783,21 +1213,27 @@ export function mountExecution({ container, engine, onDone } = {}) {
         }
         viz = mod.createMissionViz({
           container: vizHost,
-          lang: 'vi',
+          lang: getLang() === 'en' ? 'en' : 'vi',
           onFrame,
         });
-        /* Bản đồ thật chỉ vẽ, không tự chạy. Bật chạy ngay để người
-           chơi thấy tàu đang bay, trừ khi họ tắt chuyển động. */
-        if (motionOn && typeof viz.resume === 'function') viz.resume();
-        if (typeof viz.setSpeed === 'function') viz.setSpeed(motionOn ? 5 : 1);
+        /* Bản đồ thật cần được resume tường minh để tàu chạy qua các mốc
+           hội ý (sao nền vẫn đứng yên theo cài đặt reduced motion). */
+        if (typeof viz.setSpeed === 'function') viz.setSpeed(cruiseSpeed);
+        if (!cruisePaused && !councilOpen && !commandShown && !failed && typeof viz.resume === 'function') {
+          viz.resume();
+        }
+        syncSpeedUi();
       })
       .catch(() => {
         if (destroyed) return;
         vizFallback = makeFallbackViz(vizHost);
+        vizFallback.setSpeed(cruiseSpeed);
+        if (cruisePaused || councilOpen || commandShown || failed) vizFallback.pause();
         fallbackNote.hidden = false;
-        fallbackNote.textContent = motionOn
-          ? 'Bản đồ quỹ đạo đầy đủ chưa nạp được, đang dùng bản vẽ rút gọn.'
+        fallbackNote.textContent = getLang() === 'en'
+          ? 'Full trajectory map could not load; using simplified view.'
           : 'Bản đồ quỹ đạo đầy đủ chưa nạp được, đang dùng bản vẽ rút gọn.';
+        syncSpeedUi();
       });
   }
 
@@ -809,7 +1245,8 @@ export function mountExecution({ container, engine, onDone } = {}) {
   }
 
   function enterCommand() {
-    if (commandShown) return;
+    if (commandShown || failed) return;
+    closeActiveCouncil();
     commandShown = true;
     stopCruise();
     setPhase('command');
@@ -907,7 +1344,7 @@ export function mountExecution({ container, engine, onDone } = {}) {
   }
 
   function onBeacon() {
-    if (beaconDone) return;
+    if (beaconDone || failed) return;
     beaconDone = true;
     if (waveRaf) cancelAnimationFrame(waveRaf);
     waveRaf = 0;
@@ -916,6 +1353,11 @@ export function mountExecution({ container, engine, onDone } = {}) {
     out.ack.textContent = t('cmdAck');
     btnBeacon.disabled = true;
     btnBeacon.classList.add('is-done');
+    if (btnLandNow) {
+      btnLandNow.disabled = true;
+      btnLandNow.setAttribute('aria-expanded', 'false');
+    }
+    if (out.landConfirm) out.landConfirm.hidden = true;
 
     if (engine && typeof engine.completeMarsGroundPrep === 'function') {
       try {
@@ -974,6 +1416,7 @@ export function mountExecution({ container, engine, onDone } = {}) {
   buildDust();
 
   function sizeEdlCanvas() {
+    if (edlScene) return;
     const rect = edlStageWrap.getBoundingClientRect();
     const w = Math.max(260, rect.width || 640);
     const h = Math.round(clamp(w * 0.5, 200, 400));
@@ -1178,13 +1621,102 @@ export function mountExecution({ container, engine, onDone } = {}) {
     ctx.stroke();
   }
 
+  const qteState = {
+    stageKey: 0,
+    open: false,
+    resolved: false,
+    perfect: false,
+  };
+
+  function qtePromptText(stageKey) {
+    if (stageKey === 1) return t('qteStage1');
+    if (stageKey === 2) return t('qteStage2');
+    return t('qteStage3');
+  }
+
+  function showQteBadge(isPerfect) {
+    if (!qteWrap || !qteBtn || !qteBadgeEl) return;
+    qteWrap.hidden = false;
+    qteBtn.hidden = true;
+    qteBadgeEl.hidden = false;
+    qteBadgeEl.classList.toggle('is-perfect', Boolean(isPerfect));
+    qteBadgeEl.classList.toggle('is-auto', !isPerfect);
+    qteBadgeEl.textContent = isPerfect ? t('qtePerfect') : t('qteAuto');
+  }
+
+  function triggerEdlQte(manual) {
+    if (!qteState.open || qteState.resolved || phase !== 'edl' || edlDone || failed) return;
+    qteState.resolved = true;
+    qteState.open = false;
+    qteState.perfect = Boolean(manual);
+
+    if (manual) {
+      if (typeof window !== 'undefined') {
+        window.__p2EdlPerfectCount = (window.__p2EdlPerfectCount || 0) + 1;
+      }
+      try { playUiConfirm(); } catch { /* bỏ qua */ }
+      try { window.__smdgShake?.('light'); } catch { /* bỏ qua */ }
+      const stEl = root.querySelector(`.exv-stage[data-stage="${qteState.stageKey}"]`);
+      if (stEl) {
+        stEl.classList.add('is-synced');
+        stEl.dataset.synced = '1';
+        const stateEl = stEl.querySelector('.exv-stage-state');
+        if (stateEl) stateEl.textContent = t('stageSynced');
+      }
+      showQteBadge(true);
+    } else {
+      try { playUiToggle(true); } catch { /* bỏ qua */ }
+      showQteBadge(false);
+    }
+
+    /* Chuyển ngay trạng thái trực quan của EDL Canvas khi mốc được kích hoạt */
+    if (qteState.stageKey === 1) {
+      emitEdlBlackout(false);
+    }
+    if (edlScene) {
+      const nextSceneStage = qteState.stageKey === 1 ? 2 : 3;
+      const nextSceneProg = qteState.stageKey === 1 ? 0.15 : qteState.stageKey === 2 ? 0.28 : 0.92;
+      edlScene.setState({
+        phase: 'edl',
+        edlStage: nextSceneStage,
+        milestone: qteState.stageKey,
+        progress: nextSceneProg,
+        velocity: edl.speed,
+        altitude: edl.alt,
+      });
+    }
+  }
+
+  function onQteBtnClick(ev) {
+    ev.preventDefault();
+    triggerEdlQte(true);
+  }
+
+  function onEdlKeyDown(ev) {
+    if (destroyed || phase !== 'edl' || !qteState.open || qteState.resolved) return;
+    if (ev.code !== 'Space' && ev.key !== ' ') return;
+    const tag = ev.target && ev.target.tagName ? ev.target.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    triggerEdlQte(true);
+  }
+
   function stageLabel(key, text) {
     const el = root.querySelector(`.exv-stage[data-stage="${key}"]`);
     if (!el) return;
     const stateEl = el.querySelector('.exv-stage-state');
-    if (stateEl) stateEl.textContent = text;
-    el.classList.toggle('is-running', text === t('running'));
-    el.classList.toggle('is-done', text === t('done'));
+    const isDone = text === t('done');
+    const isRunning = text === t('running');
+    if (stateEl) {
+      if (el.dataset.synced === '1' && (isDone || isRunning)) {
+        stateEl.textContent = t('stageSynced');
+      } else {
+        stateEl.textContent = text;
+      }
+    }
+    el.classList.toggle('is-running', isRunning);
+    el.classList.toggle('is-done', isDone);
   }
 
   function paintEdlNumbers() {
@@ -1218,6 +1750,17 @@ export function mountExecution({ container, engine, onDone } = {}) {
     const key = index + 1;
     edl.stage = key;
     edl.t = 0;
+    qteState.stageKey = key;
+    qteState.open = false;
+    qteState.resolved = false;
+    qteState.perfect = false;
+    if (qteWrap && qteBtn && qteBadgeEl && qteLabelEl) {
+      qteWrap.hidden = true;
+      qteBtn.hidden = false;
+      qteBadgeEl.hidden = true;
+      qteLabelEl.textContent = qtePromptText(key);
+    }
+    if (index === 0) emitEdlBlackout(true);
     stageLabel(key, t('running'));
 
     const start = performance.now();
@@ -1229,7 +1772,60 @@ export function mountExecution({ container, engine, onDone } = {}) {
       edl.t = u;
       applyStageValues(index, u);
       paintEdlNumbers();
-      drawEdl();
+      if (!edlScene) drawEdl();
+
+      if (!qteState.resolved) {
+        if (u >= QTE_OPEN_AT && u < QTE_CLOSE_AT) {
+          if (!qteState.open) {
+            qteState.open = true;
+            if (qteWrap && qteBtn && qteBadgeEl && qteLabelEl) {
+              qteLabelEl.textContent = qtePromptText(key);
+              qteBtn.hidden = false;
+              qteBadgeEl.hidden = true;
+              qteWrap.hidden = false;
+            }
+          }
+          if (qteCursorEl) {
+            const pct = clamp((u - QTE_OPEN_AT) / (QTE_CLOSE_AT - QTE_OPEN_AT), 0, 1) * 100;
+            qteCursorEl.style.left = pct.toFixed(1) + '%';
+          }
+        } else if (u >= QTE_CLOSE_AT) {
+          triggerEdlQte(false);
+        }
+      }
+
+      if (edlScene) {
+        let visualStage = 1;
+        let visualProg = u;
+        if (index === 0) {
+          if (qteState.resolved) {
+            visualStage = 2;
+            visualProg = clamp((u - 0.15) / 0.85, 0.08, 0.55);
+          } else {
+            visualStage = 1;
+            visualProg = clamp(u / QTE_CLOSE_AT, 0, 1);
+          }
+        } else if (index === 1) {
+          if (qteState.resolved) {
+            visualStage = 3;
+            visualProg = clamp(0.18 + u * 0.34, 0.18, 0.52);
+          } else {
+            visualStage = 2;
+            visualProg = clamp(0.55 + u * 0.45, 0.55, 1);
+          }
+        } else {
+          visualStage = 3;
+          visualProg = qteState.resolved ? clamp(0.65 + u * 0.35, 0.88, 1) : clamp(0.52 + u * 0.42, 0.52, 0.92);
+        }
+        edlScene.setState({
+          phase: 'edl',
+          edlStage: visualStage,
+          milestone: key,
+          progress: visualProg,
+          velocity: edl.speed,
+          altitude: edl.alt,
+        });
+      }
 
       if (u < 1) {
         edlRaf = requestAnimationFrame(frame);
@@ -1240,7 +1836,7 @@ export function mountExecution({ container, engine, onDone } = {}) {
       if (el) el.classList.add('is-done');
 
       if (index < 2) {
-        const id = setTimeout(() => { if (!destroyed) runStage(index + 1); }, motionOn ? 260 : 0);
+        const id = setTimeout(() => { if (!destroyed) runStage(index + 1); }, motionOn ? 240 : 0);
         stageTimers.push(() => clearTimeout(id));
       } else {
         finishEdl();
@@ -1267,44 +1863,65 @@ export function mountExecution({ container, engine, onDone } = {}) {
     edl.flame = 0;
     edl.dust = 1;
     edl.landed = true;
+    emitEdlBlackout(false);
+    if (qteWrap) qteWrap.hidden = true;
     paintEdlNumbers();
-    drawEdl();
-    /* Giữ khung hình chạm đất lại một nhịp đủ lâu để người chơi đọc
-       ba nhãn mốc và thấy tàu đã đứng trên mặt đất, rồi mới sang bảng
-       tổng kết. Không có hoạt ảnh nhưng vẫn phải thấy kết quả. */
-    const id = setTimeout(() => { if (!destroyed) finishEdl(); }, 1600);
+    if (!edlScene) drawEdl();
+    if (edlScene) {
+      edlScene.setState({ phase: 'edl', edlStage: 3, milestone: 3, progress: 1, velocity: 0, altitude: 0 });
+    }
+    /* Giữ khung hình chạm đất lại một nhịp ngắn rồi sang bảng tổng kết. */
+    const id = setTimeout(() => { if (!destroyed && !failed) finishEdl(); }, 250);
     stageTimers.push(() => clearTimeout(id));
   }
 
   function enterEdl() {
-    if (edlStarted) return;
+    if (edlStarted || failed) return;
     edlStarted = true;
+    if (typeof window !== 'undefined') {
+      window.__p2EdlPerfectCount = 0;
+    }
+    motionOn = readMotion();
     setPhase('edl');
     sizeEdlCanvas();
     if (!motionOn) {
       applyAllInstant();
       return;
     }
-    const id = setTimeout(() => { if (!destroyed) runStage(0); }, 320);
+    emitEdlBlackout(true);
+    if (edlScene) {
+      edlScene.setState({ phase: 'edl', edlStage: 1, milestone: 1, progress: 0, velocity: 1500, altitude: 12000 });
+    }
+    const id = setTimeout(() => { if (!destroyed && !failed) runStage(0); }, 260);
     stageTimers.push(() => clearTimeout(id));
   }
 
   function finishEdl() {
-    if (edlDone) return;
+    if (edlDone || failed) return;
     edlDone = true;
+    qteState.open = false;
+    emitEdlBlackout(false);
+    if (qteWrap) qteWrap.hidden = true;
     if (edlRaf) cancelAnimationFrame(edlRaf);
     edlRaf = 0;
-    drawEdl();
+    if (!edlScene) drawEdl();
 
-    const wait = motionOn ? 700 : 200;
+    const wait = motionOn ? 700 : 120;
     const id = setTimeout(() => {
-      if (destroyed) return;
+      if (destroyed || failed) return;
       renderSummary();
       setPhase('summary');
-      /* Engine có thể điền comparison muộn hơn một nhịp so với lúc
-         ta mở bảng. Thử lại vài lần rồi thôi, không bắt người chơi
-         nhìn bảng trống. */
-      waitForComparison(0);
+      try {
+        window.dispatchEvent(new CustomEvent('p2:edl-finished', {
+          detail: {
+            cohesion: crewSession ? crewSession.cohesion : null,
+            turns: crewSession ? crewSession.turn : 0,
+          },
+        }));
+      } catch {
+        /* ignore */
+      }
+      if (!destroyed) waitForComparison(0);
     }, wait);
     stageTimers.push(() => clearTimeout(id));
   }
@@ -1411,22 +2028,24 @@ export function mountExecution({ container, engine, onDone } = {}) {
       isVerdict: true,
     });
 
+    const isEn = getLang() === 'en';
+    const verdictText = isEn ? (cmp.verdictEn || cmp.verdictVi || '') : (cmp.verdictVi || cmp.verdictEn || '');
+
     out.rows.innerHTML = rows
       .map((r) => {
         if (r.isVerdict) {
           return `
             <tr class="exv-tr is-verdict">
-              <th scope="row"><b>${esc(r.label)}</b><em>${esc(r.labelEn)}</em></th>
-              <td colspan="2"><p class="exv-verdict-cell">${esc(clean(cmp.verdictVi || ''))}</p>
-              ${cmp.verdictEn ? `<p class="exv-verdict-cell is-en">${esc(clean(cmp.verdictEn))}</p>` : ''}</td>
+              <th scope="row"><b>${esc(r.label)}</b></th>
+              <td colspan="2"><p class="exv-verdict-cell">${esc(clean(verdictText))}</p></td>
             </tr>
           `;
         }
         return `
           <tr class="exv-tr">
-            <th scope="row"><b>${esc(r.label)}</b><em>${esc(r.labelEn)}</em></th>
-            <td class="exv-td-nasa">${r.nasa}</td>
-            <td class="exv-td-player">${r.player}</td>
+            <th scope="row"><b>${esc(r.label)}</b></th>
+            <td class="exv-td-nasa" data-label="${esc(t('colReference'))}">${r.nasa}</td>
+            <td class="exv-td-player" data-label="${esc(t('colDesign'))}">${r.player}</td>
           </tr>
         `;
       })
@@ -1446,33 +2065,49 @@ export function mountExecution({ container, engine, onDone } = {}) {
     if (typeof onDone === 'function') onDone({ done: true });
   }
 
-  /* Hạ cánh khi chưa cắm đèn hiệu: tàu đáp mù nên hỏng. Đây là đường
-     thua edl_crash mà người chơi tự chọn, không phải chỉ bấm được từ
-     bảng dev. Nút nằm cạnh nút đèn hiệu để thấy rõ hai lựa chọn: cắm
-     đèn rồi hạ cánh, hay liều hạ cánh luôn. */
-  function onLandNow() {
-    if (beaconDone || edlStarted) return;
-    btnLandNow.disabled = true;
+  /* Hạ cánh khi chưa cắm đèn hiệu: tàu đáp mù nên hỏng. Hiện cảnh báo
+     trước khi bấm và bắt buộc qua bước xác nhận trước khi thực thi. */
+  function openLandConfirm() {
+    if (beaconDone || edlStarted || failed) return;
+    if (!out.landConfirm) {
+      executeBlindLanding();
+      return;
+    }
+    out.landConfirm.hidden = false;
+    if (btnLandNow) {
+      btnLandNow.disabled = true;
+      btnLandNow.setAttribute('aria-expanded', 'true');
+    }
+    if (btnLandCancel) {
+      try { btnLandCancel.focus({ preventScroll: true }); } catch { /* ignore */ }
+    }
+  }
+
+  function closeLandConfirm() {
+    if (out.landConfirm) out.landConfirm.hidden = true;
+    if (btnLandNow && !beaconDone && !edlStarted && !failed) {
+      btnLandNow.disabled = false;
+      btnLandNow.setAttribute('aria-expanded', 'false');
+    }
+    if (btnBeacon && !beaconDone) {
+      try { btnBeacon.focus({ preventScroll: true }); } catch { /* ignore */ }
+    }
+  }
+
+  function executeBlindLanding() {
+    if (beaconDone || edlStarted || failed) return;
+    if (out.landConfirm) out.landConfirm.hidden = true;
+    if (btnLandNow) {
+      btnLandNow.disabled = true;
+      btnLandNow.setAttribute('aria-expanded', 'false');
+    }
     btnBeacon.disabled = true;
     out.ack.hidden = false;
     out.ack.textContent = t('landNoBeaconWarn');
-    /* Đi qua requestLanding(), không phải failMission: failMission là
-       hàm nội bộ của engine, không nằm trên API công khai, nên gọi
-       engine.failMission luôn trả về false và nút này rơi vào nhánh
-       "hạ cánh bình thường", tức là bấm khi chưa cắm đèn hiệu vẫn
-       được hạ cánh thành công. requestLanding() thấy state chưa có
-       groundPrepDone thì tự gọi land(), mà land() chặn ở beaconMissing
-       và phát đúng kết thúc edl_crash.
-       Go through requestLanding(): failMission is engine-private, so
-       calling engine.failMission always missed and this button landed
-       cleanly without a beacon. requestLanding() routes through
-       land(), which fails with edl_crash when the beacon is missing. */
     const ok = (() => {
       if (!engine || typeof engine.requestLanding !== 'function') return false;
       try {
         const res = engine.requestLanding();
-        /* requestLanding trả ok=false khi tàu đã thua. Thua vì thiếu
-           đèn hiệu chính là kết quả mong muốn ở đây. */
         if (res && res.ok === false && !res.failed) return false;
         return true;
       } catch {
@@ -1480,26 +2115,153 @@ export function mountExecution({ container, engine, onDone } = {}) {
       }
     })();
     if (!ok) {
-      /* Engine chưa có hàm hạ cánh thì vẫn cho vào EDL bình thường,
-         không để người chơi kẹt ở màn không có gì xảy ra. */
-      const id = setTimeout(() => { if (!destroyed) enterEdl(); }, motionOn ? 900 : 120);
+      const id = setTimeout(() => { if (!destroyed && !failed) enterEdl(); }, motionOn ? 900 : 120);
       stageTimers.push(() => clearTimeout(id));
     }
   }
 
+  function onSpeed1Click() { setCruiseSpeed(1); }
+  function onSpeed5Click() { setCruiseSpeed(5); }
+
+  if (btnSpeed1) btnSpeed1.addEventListener('click', onSpeed1Click);
+  if (btnSpeed5) btnSpeed5.addEventListener('click', onSpeed5Click);
+  if (btnTogglePlay) btnTogglePlay.addEventListener('click', toggleCruisePause);
   btnBeacon.addEventListener('click', onBeacon);
-  if (btnLandNow) btnLandNow.addEventListener('click', onLandNow);
+  if (btnLandNow) btnLandNow.addEventListener('click', openLandConfirm);
+  if (btnLandCancel) btnLandCancel.addEventListener('click', closeLandConfirm);
+  if (btnLandConfirm) btnLandConfirm.addEventListener('click', executeBlindLanding);
+  if (qteBtn) qteBtn.addEventListener('click', onQteBtnClick);
+  document.addEventListener('keydown', onEdlKeyDown);
   btnReplay.addEventListener('click', onReplay);
   btnFinish.addEventListener('click', onFinish);
+
+  function applyLang() {
+    const setText = (sel, val) => {
+      const el = root.querySelector(sel);
+      if (el) el.textContent = val;
+    };
+    root.setAttribute('aria-label', t('title'));
+    setText('.exv-tag-step', t('tag'));
+    setText('.exv-title-vi', t('title'));
+    const chips = [
+      ['cruise', 'phaseCruise'],
+      ['command', 'phaseCommand'],
+      ['edl', 'phaseEdl'],
+      ['summary', 'phaseSummary'],
+    ];
+    for (const [k, strKey] of chips) {
+      const sp = root.querySelector(`.exv-chip[data-chip="${k}"] span`);
+      if (sp) sp.textContent = t(strKey);
+    }
+
+    setText('[data-lbl="dayLabel"]', t('dayLabel'));
+    setText('[data-lbl="ofDays"]', t('ofDays'));
+    setText('[data-lbl="distanceLabel"]', t('distanceLabel'));
+    setText('[data-lbl="delayLabel"]', t('delayLabel'));
+    setText('[data-lbl="minutes"]', t('minutes'));
+    if (out.etaLine) {
+      const progress = clamp((lastFrame.day || 0) / TRANSFER_DAYS, 0, 1);
+      const pctStr = String(Math.round(progress * 100));
+      const etaStr = fmtNum(Math.max(0, TRANSFER_DAYS - (lastFrame.day || 0)), 1);
+      out.etaLine.innerHTML = `<span data-out="pct">${pctStr}</span>% · ${esc(t('etaLabel'))} <b data-out="eta">${etaStr}</b> ${esc(t('ofDays'))}`;
+      out.pct = out.etaLine.querySelector('[data-out="pct"]');
+      out.eta = out.etaLine.querySelector('[data-out="eta"]');
+    }
+    if (speedCtrl) speedCtrl.setAttribute('aria-label', t('speedCtrlLabel'));
+    if (out.speedCtrlLabel) out.speedCtrlLabel.textContent = t('speedCtrlLabel');
+    if (btnSpeed5) btnSpeed5.title = t('speedUp');
+    syncSpeedUi();
+    renderChatter(false);
+    if (cohesionBar) cohesionBar.setLang();
+    if (viz && typeof viz.setLang === 'function') viz.setLang(getLang() === 'en' ? 'en' : 'vi');
+    if (!fallbackNote.hidden) {
+      fallbackNote.textContent = getLang() === 'en'
+        ? 'Full trajectory map could not load; using simplified view.'
+        : 'Bản đồ quỹ đạo đầy đủ chưa nạp được, đang dùng bản vẽ rút gọn.';
+    }
+
+    setText('[data-lbl="cmdTitle"]', t('cmdTitle'));
+    setText('[data-lbl="cmdBody"]', t('cmdBody'));
+    const waveSvg = root.querySelector('.exv-wave');
+    if (waveSvg) waveSvg.setAttribute('aria-label', t('cmdTitle'));
+    const planetNames = root.querySelectorAll('.exv-planet-name');
+    if (planetNames[0]) planetNames[0].textContent = t('earthName');
+    if (planetNames[1]) planetNames[1].textContent = t('marsName');
+    if (commandShown) {
+      const delay = Number(lastFrame.delayMinutes);
+      const mins = Number.isFinite(delay) && delay > 0
+        ? fmtNum(delay, 1)
+        : fmtNum(delayMinutesFromKm(lastFrame.distanceKm || 0), 1);
+      out.cmdNote.textContent = fill(t('cmdNote'), { min: mins });
+    }
+    setText('[data-act="beacon"] span', t('cmdButton'));
+    setText('[data-act="land-now"] span', t('landNow'));
+    if (out.landRisk) out.landRisk.textContent = t('landRiskSub');
+    if (out.landConfirmMsg) out.landConfirmMsg.textContent = t('landConfirmMsg');
+    if (btnLandCancel) btnLandCancel.textContent = t('landCancel');
+    if (btnLandConfirm) btnLandConfirm.textContent = t('landConfirmBtn');
+    if (out.ack && !out.ack.hidden) {
+      out.ack.textContent = beaconDone ? t('cmdAck') : t('landNoBeaconWarn');
+    }
+
+    setText('.exv-edl-title span', t('edlTitle'));
+    setText('.exv-edl-title u', t('edlNasa'));
+    setText('.exv-edl-sub', t('edlSub'));
+    setText('.exv-hud-speed .exv-hud-k', t('speedLabel'));
+    setText('.exv-hud-speed i', t('kmh'));
+    setText('.exv-hud-alt .exv-hud-k', t('altLabel'));
+    setText('.exv-hud-alt i', t('meter'));
+    [1, 2, 3].forEach((k) => {
+      const stEl = root.querySelector(`.exv-stage[data-stage="${k}"]`);
+      if (!stEl) return;
+      const b = stEl.querySelector('.exv-stage-text b');
+      const p = stEl.querySelector('.exv-stage-text p');
+      if (b) b.textContent = t('stage' + k);
+      if (p) p.textContent = t('stage' + k + 'Note');
+      const stateEl = stEl.querySelector('.exv-stage-state');
+      if (stateEl) {
+        if (stEl.dataset.synced === '1') stateEl.textContent = t('stageSynced');
+        else if (stEl.classList.contains('is-done')) stateEl.textContent = t('done');
+        else if (stEl.classList.contains('is-running')) stateEl.textContent = t('running');
+        else stateEl.textContent = t('waiting');
+      }
+    });
+    if (qteLabelEl && qteState.stageKey > 0) {
+      qteLabelEl.textContent = qtePromptText(qteState.stageKey);
+    }
+    if (qteBadgeEl && !qteBadgeEl.hidden) {
+      qteBadgeEl.textContent = qteState.perfect ? t('qtePerfect') : t('qteAuto');
+    }
+
+    setText('.exv-sum-badge', t('landed'));
+    setText('.exv-sum-title span', t('sumTitle'));
+    const ths = root.querySelectorAll('.exv-table thead th span');
+    if (ths[0]) ths[0].textContent = t('sumReference');
+    if (ths[1]) ths[1].textContent = t('sumNasa');
+    if (ths[2]) ths[2].textContent = t('sumPlayer');
+    setText('.exv-sum-note', t('sumDisclaimer'));
+    setText('[data-act="replay"] span', t('replay'));
+    setText('[data-act="finish"] span', t('finish'));
+    paintStrip(lastFrame);
+    if (phase === 'edl') paintEdlNumbers();
+    if (phase === 'summary') renderSummary();
+  }
+
+  const offLang = onLangChange(applyLang);
 
   /* ---------- co giãn khung vẽ EDL ---------- */
 
   let edlRo = null;
+  let edlRoRaf = 0;
   try {
     edlRo = new ResizeObserver(() => {
-      if (destroyed) return;
-      if (phaseEls.edl.hidden) return;
-      sizeEdlCanvas();
+      if (edlRoRaf) cancelAnimationFrame(edlRoRaf);
+      edlRoRaf = requestAnimationFrame(() => {
+        edlRoRaf = 0;
+        if (destroyed || edlScene) return;
+        if (phaseEls.edl.hidden) return;
+        sizeEdlCanvas();
+      });
     });
     edlRo.observe(edlStageWrap);
   } catch {
@@ -1512,18 +2274,27 @@ export function mountExecution({ container, engine, onDone } = {}) {
   if (engine && typeof engine.subscribe === 'function') {
     try {
       const u = engine.subscribe('mission:landed', () => {
-        if (destroyed || edlDone) return;
+        if (destroyed || edlDone || failed) return;
         /* Engine báo hạ cánh xong trước khi hoạt ảnh chạy hết: đợi
            hoạt ảnh, đừng nhảy cóc qua màn tổng kết. */
         if (!edlStarted) enterEdl();
       });
       if (typeof u === 'function') engineUnsubs.push(u);
+      const uFail = engine.subscribe('mission:failed', () => {
+        if (destroyed) return;
+        failed = true;
+        closeActiveCouncil();
+        stopCruise();
+        syncSpeedUi();
+      });
+      if (typeof uFail === 'function') engineUnsubs.push(uFail);
     } catch {
       /* engine không có subscribe thì thôi */
     }
   }
 
   paintStrip({ day: 0, distanceKm: 0, delayMinutes: 0 });
+  startChatterTicker();
   setPhase('cruise');
   startCruise();
 
@@ -1532,27 +2303,48 @@ export function mountExecution({ container, engine, onDone } = {}) {
     get phase() {
       return phase;
     },
+    get negotiation() {
+      return crewSession;
+    },
     /* Dùng cho test và cho app cần nhảy cóc qua bước bay. */
     skipToCommand() {
-      if (!commandShown) enterCommand();
+      if (!commandShown && !failed) enterCommand();
     },
     skipToEdl() {
+      if (failed) return;
       if (!commandShown) enterCommand();
       beaconDone = true;
       enterEdl();
     },
     destroy() {
+      emitEdlBlackout(false);
       destroyed = true;
+      closeActiveCouncil();
+      if (chatterTimer) {
+        clearInterval(chatterTimer);
+        chatterTimer = 0;
+      }
+      if (typeof offLang === 'function') offLang();
+      if (cohesionBar && typeof cohesionBar.destroy === 'function') cohesionBar.destroy();
       if (edlRaf) cancelAnimationFrame(edlRaf);
+      if (edlRoRaf) cancelAnimationFrame(edlRoRaf);
       if (waveRaf) cancelAnimationFrame(waveRaf);
       stageTimers.forEach((fn) => { try { fn(); } catch { /* bỏ qua */ } });
       stageTimers = [];
       engineUnsubs.forEach((u) => { try { u(); } catch { /* bỏ qua */ } });
       if (edlRo) edlRo.disconnect();
+      if (edlScene && typeof edlScene.destroy === 'function') edlScene.destroy();
       if (viz && typeof viz.destroy === 'function') viz.destroy();
       if (vizFallback && typeof vizFallback.destroy === 'function') vizFallback.destroy();
+      if (btnSpeed1) btnSpeed1.removeEventListener('click', onSpeed1Click);
+      if (btnSpeed5) btnSpeed5.removeEventListener('click', onSpeed5Click);
+      if (btnTogglePlay) btnTogglePlay.removeEventListener('click', toggleCruisePause);
       btnBeacon.removeEventListener('click', onBeacon);
-    if (btnLandNow) btnLandNow.removeEventListener('click', onLandNow);
+      if (btnLandNow) btnLandNow.removeEventListener('click', openLandConfirm);
+      if (btnLandCancel) btnLandCancel.removeEventListener('click', closeLandConfirm);
+      if (btnLandConfirm) btnLandConfirm.removeEventListener('click', executeBlindLanding);
+      if (qteBtn) qteBtn.removeEventListener('click', onQteBtnClick);
+      document.removeEventListener('keydown', onEdlKeyDown);
       btnReplay.removeEventListener('click', onReplay);
       btnFinish.removeEventListener('click', onFinish);
       root.remove();

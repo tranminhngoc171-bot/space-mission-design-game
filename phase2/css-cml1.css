@@ -148,7 +148,7 @@
 .cml1-step {
   padding: 6px 12px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--st-radius);
+  border-radius: var(--cml1-radius);
   background: var(--bg-inset);
   font-size: var(--st-size-label);
   letter-spacing: .1em;
@@ -206,7 +206,7 @@
   flex-direction: column;
   gap: var(--st-gap-md);
   min-width: 0;
-  min-height: 0;
+  min-height: 280px;
 }
 
 .cml1-radar-frame {
@@ -232,7 +232,9 @@
   background-size: cover, cover;
   background-position: center, center;
   background-repeat: no-repeat;
-  box-shadow: inset 0 0 60px color-mix(in srgb, var(--bg-void) 70%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 0 60px color-mix(in srgb, var(--bg-void) 70%, transparent);
   backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
 }
@@ -240,10 +242,17 @@
 /* Bốn góc vát kiểu thiết bị dã chiến. */
 .cml1-radar-corner {
   position: absolute;
-  width: 16px;
-  height: 16px;
-  border: 2px solid color-mix(in srgb, var(--cyan) 65%, transparent);
+  width: 18px;
+  height: 18px;
+  border: 2px solid color-mix(in srgb, var(--cyan) 72%, transparent);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--cyan) 32%, transparent));
   pointer-events: none;
+  transition: border-color var(--st-dur-move) var(--st-ease-out),
+              filter var(--st-dur-move) var(--st-ease-out);
+}
+.cml1-root.is-locked .cml1-radar-corner {
+  border-color: color-mix(in srgb, var(--amber) 78%, transparent);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--amber) 38%, transparent));
 }
 .cml1-rn { top: 6px; left: 6px; border-right: 0; border-bottom: 0; }
 .cml1-rs { bottom: 6px; right: 6px; border-left: 0; border-top: 0; }
@@ -375,12 +384,13 @@
 }
 
 .cml1-radar-cap {
-  margin: 8px 0 0;
+  margin: 6px 0 0;
   text-align: center;
   font-size: var(--st-size-cap);
   letter-spacing: .14em;
   text-transform: uppercase;
   color: var(--tx-dim);
+  opacity: .85;
 }
 
 .cml1-scan-state {
@@ -416,13 +426,14 @@
      lấy từ bảng màu, giới hạn bề rộng về ngưỡng đọc thoải mái 60-75 ký
      tự, và thêm đệm để chữ không dính mép khung. */
   max-width: 54ch;
-  padding: 10px 14px;
+  padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: var(--st-radius);
   background: color-mix(in srgb, var(--bg-panel) 82%, transparent);
-  font-size: .95rem;
-  line-height: 1.66;
+  font-size: .92rem;
+  line-height: 1.55;
   color: var(--tx);
+  opacity: .85;
 }
 
 /* ---------- dải bốn chặng của chiến dịch ----------
@@ -494,7 +505,7 @@
    nghìn pi-xen, không bao giờ vừa sân khấu. */
 .cml1-root.is-picking {
   display: grid;
-  grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr);
+  grid-template-columns: minmax(220px, .54fr) minmax(0, 1.46fr);
   grid-template-rows: max-content minmax(0, 1fr) max-content;
   /* stretch chứ không phải start: hàng hai có chiều cao xác định, cột
      trái phải nhận đúng chiều cao đó rồi để radar co lại bên trong. Để
@@ -512,10 +523,11 @@
   grid-row: 2;
   display: flex;
   flex-direction: column;
-  gap: var(--st-gap-md);
+  gap: var(--st-gap-sm);
   min-height: 0;
-  /* Không cho cột trái tự cao hơn hàng: radar co, thẻ báo khoá sóng
-     nằm cuối cột, mọi thứ bám trong sân khấu. */
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
   height: 100%;
   align-self: stretch;
 }
@@ -556,9 +568,11 @@
 .cml1-root.is-picking .cml1-readout,
 .cml1-root.is-picking .cml1-stations { display: none; }
 
-.cml1-root.is-picking .cml1-radar-wrap { max-width: 300px; }
-.cml1-root.is-picking .cml1-radar-frame { padding: clamp(8px, 1vw, 14px); }
+.cml1-root.is-picking .cml1-radar-wrap { max-width: 196px; }
+.cml1-root.is-picking .cml1-radar-frame { padding: clamp(8px, 1vw, 12px); }
 .cml1-root.is-picking .cml1-lead { display: none; }
+.cml1-root.is-picking .cml1-radar-hud { display: none; }
+.cml1-root.is-picking .cml1-scan-state { display: none; }
 
 /* Dải bốn chặng là hàng cuối của cột trái, không được co về 0. */
 .cml1-track { flex: 0 0 auto; }
@@ -597,6 +611,7 @@
   background: linear-gradient(170deg,
     color-mix(in srgb, var(--bg-panel) 88%, transparent),
     color-mix(in srgb, var(--bg-deep) 84%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   backdrop-filter: blur(3px);
   -webkit-backdrop-filter: blur(3px);
 }
@@ -704,6 +719,7 @@
   background-repeat: no-repeat;
   background-position: center;
   background-size: cover;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .cml1-st-list {
@@ -780,7 +796,7 @@
 
 .cml1-st-val {
   text-align: left;
-  font-size: .7rem;
+  font-size: 12px;
   color: var(--tx-soft);
   font-variant-numeric: tabular-nums;
 }
@@ -788,10 +804,11 @@
 .cml1-st.is-hot .cml1-st-val { color: var(--amber); }
 
 .cml1-st-note {
-  margin: 0 0 14px;
+  margin: 0 0 10px;
   font-size: .75rem;
-  line-height: 1.55;
+  line-height: 1.48;
   color: var(--tx-dim);
+  opacity: .85;
 }
 
 .cml1-spectrum {
@@ -816,7 +833,7 @@
 }
 
 .cml1-spec-val {
-  font-size: .7rem;
+  font-size: 12px;
   color: var(--tx-dim);
 }
 
@@ -867,7 +884,7 @@
   margin-top: 4px;
   font-size: 12px;
   letter-spacing: .05em;
-  color: var(--tx-ghost);
+  color: var(--tx-dim);
 }
 
 /* ---------- khối báo động ---------- */
@@ -875,11 +892,14 @@
 .cml1-lock {
   padding: clamp(14px, 1.5vw, 20px);
   border: 1px solid color-mix(in srgb, var(--amber) 46%, var(--line));
+  border-left: 3px solid var(--amber);
   border-radius: var(--cml1-radius);
   background:
     radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--amber) 16%, transparent), transparent 70%),
     var(--bg-panel);
-  box-shadow: 0 0 32px color-mix(in srgb, var(--amber) 10%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 0 32px color-mix(in srgb, var(--amber) 10%, transparent);
 }
 
 .cml1-lock.cml1-in { animation: cml1-rise var(--st-dur-slow) var(--st-ease-out) both; }
@@ -953,6 +973,7 @@
   border-radius: var(--cml1-radius);
   background:
     linear-gradient(170deg, color-mix(in srgb, var(--bg-raise) 92%, var(--cyan) 8%), var(--bg-panel) 62%, var(--bg-deep));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .cml1-picker[hidden] { display: none; }
@@ -978,10 +999,11 @@
 
 .cml1-pick-sub {
   margin: 0;
-  max-width: 74ch;
-  font-size: .92rem;
-  line-height: 1.6;
+  max-width: 70ch;
+  font-size: .88rem;
+  line-height: 1.48;
   color: var(--tx-soft);
+  opacity: .85;
 }
 
 .cml1-nasa-tag {
@@ -996,7 +1018,7 @@
   align-self: flex-start;
 }
 
-/* ---------- hai thẻ ---------- */
+/* ---------- hai thẻ mục tiêu cinematic ---------- */
 
 .cml1-cards {
   display: grid;
@@ -1006,15 +1028,15 @@
 
 .cml1-card {
   position: relative;
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  gap: var(--st-gap-md);
-  align-items: start;
-  padding: clamp(14px, 1.6vw, 20px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
   min-height: 44px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--line);
   border-radius: var(--cml1-radius);
-  background: linear-gradient(168deg, var(--bg-panel), var(--bg-deep));
+  background: var(--bg-panel);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--bg-void) 50%, transparent);
+  overflow: hidden;
   cursor: pointer;
   transition: border-color var(--st-dur-move) var(--st-ease-out),
               background-color var(--st-dur-move) var(--st-ease-out),
@@ -1023,9 +1045,9 @@
 }
 
 .cml1-card:hover {
-  border-color: color-mix(in srgb, var(--cyan) 55%, var(--line-strong));
+  border-color: color-mix(in srgb, var(--cyan) 65%, var(--line-strong));
   transform: translateY(-2px);
-  box-shadow: 0 10px 26px color-mix(in srgb, var(--bg-void) 55%, transparent);
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--bg-void) 64%, transparent);
 }
 
 .cml1-card:focus-visible {
@@ -1036,93 +1058,211 @@
 .cml1-card.is-picked {
   border-color: var(--amber);
   background:
-    radial-gradient(110% 90% at 0% 0%, color-mix(in srgb, var(--amber) 15%, transparent), transparent 68%),
-    linear-gradient(168deg, var(--bg-raise), var(--bg-panel));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--amber) 45%, transparent),
-              0 12px 30px color-mix(in srgb, var(--bg-void) 60%, transparent);
+    linear-gradient(180deg, color-mix(in srgb, var(--amber) 9%, var(--bg-raise)), var(--bg-panel));
+  box-shadow:
+    0 0 0 1px var(--amber),
+    0 0 26px var(--amber-glow),
+    0 12px 32px color-mix(in srgb, var(--bg-void) 65%, transparent);
 }
 
 .cml1-card-art {
-  display: grid;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  max-height: clamp(144px, 20vh, 210px);
+  overflow: hidden;
+  background: var(--bg-inset);
+  border-bottom: 1px solid var(--line-hair);
+}
+
+.cml1-card-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  transition: transform var(--st-dur-slow) var(--st-ease-out);
+}
+
+.cml1-card:hover .cml1-card-img {
+  transform: scale(1.03);
+}
+
+.cml1-card-art .cml1-ico-fallback {
+  display: none;
   place-items: center;
-  width: 76px;
-  height: 76px;
-  border: 1px solid color-mix(in srgb, var(--cyan) 34%, var(--line));
-  border-radius: var(--st-radius);
-  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--cyan) 16%, transparent), transparent 72%),
-              var(--bg-inset);
+  width: 100%;
+  height: 100%;
   color: var(--cyan);
-  transition: color var(--st-dur-move), border-color var(--st-dur-move),
-              background-color var(--st-dur-move);
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--cyan) 16%, transparent), var(--bg-inset) 75%);
 }
 
-.cml1-card.is-picked .cml1-card-art {
+.cml1-card-art.no-art .cml1-ico-fallback { display: grid; }
+.cml1-card-art.no-art .cml1-card-img { display: none; }
+.cml1-card.is-picked .cml1-ico-fallback { color: var(--amber); }
+
+.cml1-ico { width: 64px; height: 64px; }
+
+.cml1-card-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg,
+    rgba(7, 9, 13, 0.14) 0%,
+    rgba(7, 9, 13, 0.34) 44%,
+    rgba(7, 9, 13, 0.92) 100%);
+}
+
+.cml1-card-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--cml1-radius);
+  background: var(--amber);
+  color: var(--bg-void);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition: opacity var(--st-dur-move) var(--st-ease-out),
+              transform var(--st-dur-move) var(--st-ease-out);
+}
+
+.cml1-card-badge svg {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+}
+
+.cml1-card.is-picked .cml1-card-badge {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.cml1-card-overlay {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 11px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.cml1-card-nasa {
+  margin: 0 0 2px;
+  font-size: 12px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+
+.cml1-card.is-picked .cml1-card-nasa {
   color: var(--amber);
-  border-color: color-mix(in srgb, var(--amber) 55%, var(--line));
-  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--amber) 18%, transparent), transparent 72%),
-              var(--bg-inset);
-}
-
-.cml1-ico { width: 52px; height: 52px; }
-
-.cml1-card-main { min-width: 0; overflow: hidden; }
-
-.cml1-card-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 6px;
-  min-width: 0;
 }
 
 .cml1-card-title {
   margin: 0;
-  min-width: 0;
-  flex: 1 1 auto;
   font-family: var(--st-font-display);
-  font-size: clamp(1.02rem, .92rem + .45vw, 1.28rem);
-  font-weight: 600;
+  font-size: clamp(1.18rem, 1rem + .65vw, 1.52rem);
+  font-weight: 700;
   letter-spacing: .03em;
-  line-height: 1.2;
+  line-height: 1.12;
   color: var(--tx-bright);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+}
+
+.cml1-card-main {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px 14px;
+  min-width: 0;
 }
 
 .cml1-card-sub {
-  margin: 0 0 6px;
-  font-size: .86rem;
-  line-height: 1.55;
+  margin: 0;
+  font-size: .88rem;
+  line-height: 1.45;
+  color: var(--tx);
+}
+
+.cml1-card-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cml1-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--cml1-radius);
+  background: var(--bg-inset);
+  font-family: var(--st-font-mono);
+  font-size: 12px;
+  letter-spacing: .02em;
   color: var(--tx-soft);
 }
 
-.cml1-card-nasa {
-  margin: 0 0 10px;
-  font-size: var(--st-size-cap);
-  letter-spacing: .05em;
-  color: var(--tx-dim);
+.cml1-chip.is-warn {
+  border-color: color-mix(in srgb, var(--warn) 46%, var(--line));
+  background: color-mix(in srgb, var(--warn) 10%, var(--bg-inset));
+  color: var(--warn);
+}
+
+.cml1-chip.is-ok {
+  border-color: color-mix(in srgb, var(--ok) 46%, var(--line));
+  background: color-mix(in srgb, var(--ok) 10%, var(--bg-inset));
+  color: var(--ok);
 }
 
 .cml1-card-foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px 12px;
-  flex-wrap: wrap;
-  padding-top: 9px;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 8px;
   border-top: 1px solid var(--line-hair);
 }
 
 .cml1-card-meta {
-  font-size: .78rem;
-  letter-spacing: .04em;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--amber) 50%, var(--line));
+  border-radius: var(--cml1-radius);
+  background: color-mix(in srgb, var(--amber) 14%, var(--bg-inset));
+  font-family: var(--st-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .03em;
   color: var(--amber);
 }
 
+.cml1-card.is-picked .cml1-card-meta {
+  border-color: var(--amber);
+}
+
 .cml1-card-pick {
-  font-size: var(--st-size-cap);
+  font-size: 12px;
+  font-weight: 600;
   letter-spacing: .1em;
   text-transform: uppercase;
-  color: var(--tx-dim);
+  color: var(--tx-soft);
   transition: color var(--st-dur-move);
 }
 
@@ -1130,6 +1270,10 @@
 
 /* Nút [?]. 44px là mức bấm tối thiểu. */
 .cml1-q {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
   flex: 0 0 auto;
   display: inline-grid;
   place-items: center;
@@ -1137,9 +1281,10 @@
   height: 44px;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--line-strong);
+  border: 1px solid color-mix(in srgb, var(--line-strong) 88%, transparent);
   border-radius: 50%;
-  background: var(--bg-inset);
+  background: rgba(7, 9, 13, 0.78);
+  backdrop-filter: blur(4px);
   color: var(--cyan);
   font-family: var(--st-font-mono);
   font-size: 15px;
@@ -1151,8 +1296,8 @@
 
 .cml1-q:hover {
   color: var(--amber);
-  border-color: var(--amber-dim);
-  background: color-mix(in srgb, var(--amber) 12%, var(--bg-inset));
+  border-color: var(--amber);
+  background: rgba(7, 9, 13, 0.92);
 }
 
 .cml1-q:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
@@ -1293,7 +1438,7 @@
   height: 14px;
   font-size: var(--st-size-cap);
   letter-spacing: .06em;
-  color: var(--tx-ghost);
+  color: var(--tx-dim);
 }
 
 .cml1-scale-mid {
@@ -1356,6 +1501,7 @@
   margin: 0;
   font-size: .82rem;
   color: var(--tx-dim);
+  opacity: .85;
 }
 
 .cml1-next {
@@ -1396,6 +1542,11 @@
   color: var(--tx-ghost);
   cursor: not-allowed;
   box-shadow: none;
+}
+
+/* Inside the Phase 2 stage, .p2-foot already renders the primary Next CTA. */
+.p2-stage .cml1-next {
+  display: none;
 }
 
 /* ---------- modal [?] ---------- */
@@ -1449,7 +1600,7 @@
 .cml1-modal-src {
   margin: 0 0 18px;
   font-family: var(--st-font-mono);
-  font-size: .7rem;
+  font-size: .75rem;
   line-height: 1.55;
   color: var(--tx-dim);
 }
@@ -1494,17 +1645,53 @@
    MÀN HẸP
    ============================================================ */
 
-@media (max-width: 1040px) {
-  .cml1-body { grid-template-columns: minmax(0, 1fr); }
-  .cml1-radar-wrap { max-width: 340px; }
+@media (max-width: 920px) {
+  .cml1-body {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    flex: 0 0 auto;
+  }
+  .cml1-root.is-picking {
+    display: flex;
+    flex-direction: column;
+  }
+  .cml1-root.is-picking .cml1-head { order: 1; }
+  .cml1-root.is-picking .cml1-picker { order: 2; }
+  .cml1-root.is-picking .cml1-body { order: 3; }
+  .cml1-root.is-picking .cml1-track { order: 4; }
+  .cml1-root.is-picking .cml1-head,
+  .cml1-root.is-picking .cml1-body,
+  .cml1-root.is-picking .cml1-picker,
+  .cml1-root.is-picking .cml1-track {
+    grid-column: 1;
+    grid-row: auto;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    flex: 0 0 auto;
+  }
+  .cml1-radar-col,
+  .cml1-radar-frame {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
+  }
+  .cml1-radar-wrap {
+    width: min(260px, 100%);
+    max-width: 300px;
+    height: auto;
+    min-height: 180px;
+    flex: 0 0 auto;
+  }
+  .cml1-root.is-picking .cml1-radar-wrap {
+    max-width: 180px;
+    min-height: 150px;
+  }
 }
 
 @media (max-width: 760px) {
   .cml1-cards { grid-template-columns: minmax(0, 1fr); }
-  .cml1-card { grid-template-columns: 64px minmax(0, 1fr); }
-  .cml1-card-art { width: 64px; height: 64px; }
-  .cml1-ico { width: 42px; height: 42px; }
-  .cml1-radar-wrap { max-width: 290px; }
+  .cml1-radar-wrap { max-width: 240px; }
   .cml1-head { flex-direction: column; gap: 10px; }
   .cml1-head-right { width: 100%; justify-content: space-between; }
   .cml1-next { width: 100%; justify-content: center; }
@@ -1513,11 +1700,9 @@
 
 @media (max-width: 460px) {
   .cml1-root { padding: 12px 12px 22px; }
-  .cml1-card { grid-template-columns: minmax(0, 1fr); }
-  .cml1-q { margin: 0; }
-  .cml1-card-art { width: 100%; height: 62px; }
-  .cml1-ico { width: 40px; height: 40px; }
-  .cml1-card-top { margin-top: 0; }
+  .cml1-picker { padding: 12px; }
+  .cml1-card-overlay { left: 10px; right: 10px; bottom: 8px; }
+  .cml1-card-main { padding: 10px 12px 12px; }
 }
 
 /* ============================================================
@@ -1574,16 +1759,26 @@ html.motion-off .cml1-log-line { animation: none !important; transition-duration
 /* Dai thong so radar: chi hien so lieu co that tu state. */
 .cml1-radar-hud {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px 12px;
   margin-top: 8px;
   padding: 6px 12px;
   border: 1px solid var(--line);
   border-radius: var(--st-radius);
   background: var(--bg-panel);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  max-width: 100%;
+  box-sizing: border-box;
 }
-.cml1-hud-item { display: inline-flex; align-items: baseline; gap: 6px; }
+.cml1-hud-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+}
 .cml1-hud-lbl {
   font-family: var(--st-font-mono, monospace);
   font-size: var(--st-size-label);
@@ -1613,7 +1808,80 @@ html.motion-off .cml1-log-line { animation: none !important; transition-duration
   opacity: .85;
 }
 
-.cml1-hud-item:nth-child(1)::before { background-image: url('../phase2/assets/ui/radar.webp'); }
-.cml1-hud-item:nth-child(2)::before { background-image: url('../phase2/assets/ui/signal.webp'); }
-.cml1-hud-item:nth-child(3)::before { background-image: url('../phase2/assets/ui/chip.webp'); }
-.cml1-hud-item:nth-child(4)::before { background-image: url('../phase2/assets/ui/seal.webp'); }
+.cml1-hud-item:nth-child(1)::before { background-image: url('./assets/ui/radar.webp'); }
+.cml1-hud-item:nth-child(2)::before { background-image: url('./assets/ui/signal.webp'); }
+.cml1-hud-item:nth-child(3)::before { background-image: url('./assets/ui/chip.webp'); }
+.cml1-hud-item:nth-child(4)::before { background-image: url('./assets/ui/seal.webp'); }
+
+/* ============================================================
+   GAME WAR-ROOM HUD OVERRIDE (BƯỚC 1: PHÒNG RADAR & CHIẾN DỊCH)
+   Phá bỏ khung chữ nhật chia ô kiểu dashboard: để phòng Radar
+   hiện toàn màn, biến đĩa quét thành máy chiếu hologram nổi,
+   và biến 2 phương án giải cứu thành hồ sơ chiến dịch vát góc.
+   ============================================================ */
+
+.cml1-root {
+  padding: clamp(10px, 1.3vh, 18px) clamp(14px, 2vw, 28px);
+}
+
+@media (min-width: 921px) {
+  .cml1-root.is-picking {
+    grid-template-columns: minmax(250px, .48fr) minmax(0, 1.52fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    row-gap: 10px;
+  }
+
+  /* Ẩn bảng 4 ô tiến trình lặp lại ở đáy trái vì thanh visor trên đã có */
+  .cml1-root.is-picking .cml1-track {
+    display: none;
+  }
+
+  .cml1-root.is-picking .cml1-picker {
+    grid-row: 2;
+    background: rgba(7, 12, 20, .72);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-color: color-mix(in srgb, var(--cyan) 34%, var(--line));
+    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+    padding: clamp(12px, 1.4vw, 18px);
+    gap: 12px;
+  }
+
+  .cml1-head {
+    padding-bottom: 6px;
+    border-bottom: 0;
+  }
+
+  .cml1-title {
+    font-size: clamp(1.25rem, 1rem + .9vw, 1.65rem);
+    text-shadow: 0 2px 12px rgba(0, 0, 0, .85);
+  }
+
+  .cml1-pick-sub {
+    display: none;
+  }
+}
+
+.cml1-card {
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+  background: linear-gradient(175deg, rgba(13, 20, 32, .92), rgba(7, 11, 18, .96));
+  border-color: color-mix(in srgb, var(--cyan) 30%, var(--line));
+}
+
+.cml1-card-art {
+  max-height: clamp(136px, 19.5vh, 188px);
+}
+
+.cml1-card-main {
+  gap: 8px;
+  padding: 10px 14px 12px;
+}
+
+.cml1-ruler {
+  padding: 10px 14px;
+  background: rgba(8, 13, 22, .85);
+}
+
+.cml1-ruler-head {
+  margin-bottom: 8px;
+}

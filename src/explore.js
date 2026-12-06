@@ -79,6 +79,10 @@ const STRINGS = {
     'exp.probe': 'Đào máy phát từ xác tàu',
     'exp.probe.hint': 'Xác tàu thăm dò nằm ở ô này. Bấm để đào nó lên.',
     'exp.probe.done': 'Đã đào được máy phát. Về căn cứ sửa ba món rồi phát tín hiệu.',
+    'exp.noStamina': 'Không đủ thể lực để ra ngoài. Hãy ăn uống hoặc ngủ trước.',
+    'exp.hud.scanned': 'Ô đã dò',
+    'exp.hud.power': 'Pin bộ đồ',
+    'exp.hud.stamina': 'Thể lực',
   },
 
   en: {
@@ -129,6 +133,10 @@ const STRINGS = {
     'exp.probe': 'Dig the transmitter out of the probe',
     'exp.probe.hint': 'The probe wreck is on this cell. Tap to dig it up.',
     'exp.probe.done': 'Transmitter dug out. Back at the base, repair the three parts and transmit.',
+    'exp.noStamina': 'Not enough stamina to head outside. Rest or sleep first.',
+    'exp.hud.scanned': 'Scanned',
+    'exp.hud.power': 'Suit power',
+    'exp.hud.stamina': 'Stamina',
   },
 };
 
@@ -136,6 +144,22 @@ function tr(key) {
   const lang = getLang();
   return (STRINGS[lang] && STRINGS[lang][key]) ?? STRINGS.vi[key] ?? key;
 }
+
+const ITEM_ICONS = {
+  ration: 'assets/art/icon-ration-nasa.webp',
+  water_bottle: 'assets/art/icon-water-recycled.webp',
+  tape: 'assets/art/icon-tape.webp',
+  electronics: 'assets/art/icon-electronics.webp',
+  hydrazine: 'assets/art/icon-hydrazine.webp',
+  media: 'assets/art/icon-media.webp',
+  potato_seed: 'assets/art/icon-seed.webp',
+};
+
+const TERRAIN_KIND = {
+  wreck: 'tech', solar: 'tech', antenna: 'tech', pipe: 'tech',
+  plant: 'tech', rover: 'tech', panel: 'tech', well: 'tech', flag: 'tech', debris: 'tech',
+  ice: 'ice', cave: 'ice',
+};
 
 /* ---------- bảng dữ liệu 20 ô ---------- */
 
@@ -203,6 +227,7 @@ const RARE_CHANCE = 0.14;
 const DRAIN_PCT = 15;          // tụt pin khi gặp kết quả 'drain'
 const INCIDENT_EXTRA_HOURS = 1; // bão bụi mất thêm một giờ
 const MAX_TRIPS_PER_DAY = 3;
+const REFILL_PER_DAY = 3;      // số ô hồi lại mỗi ngày mới
 const STORE_KEY = 'smdg.explore';
 const SEARCH_MIN_MS = 3000;
 const SEARCH_MAX_MS = 5000;
@@ -252,7 +277,7 @@ function saveState(state) {
 
 /* ============================================================ */
 
-export function openExplore({ container, clock, playerName = '', onClose, onFind } = {}) {
+export function openExplore({ container, clock, stats, playerName = '', onClose, onFind } = {}) {
   injectCss();
 
   const state = loadState();
@@ -262,10 +287,17 @@ export function openExplore({ container, clock, playerName = '', onClose, onFind
   el.innerHTML = `
     <div class="exp-backdrop"></div>
     <div class="exp-panel" role="dialog" aria-modal="true" aria-labelledby="exp-title">
-      <header class="exp-head">
+      <header class="exp-head exp-head-hero">
+        <img class="exp-hero-img" src="${BASE_URL}assets/art/banners/eva-sector-banner.webp" alt="" decoding="async">
+        <div class="exp-hero-scrim" aria-hidden="true"></div>
         <div class="exp-head-text">
           <h2 id="exp-title" class="exp-title"></h2>
           <p class="exp-subtitle"></p>
+          <div class="exp-hud-strip">
+            <span class="exp-hud-pill"><em data-eh="scanned"></em><b class="mono" data-ev="scanned"></b></span>
+            <span class="exp-hud-pill"><em data-eh="power"></em><b class="mono" data-ev="power"></b></span>
+            <span class="exp-hud-pill"><em data-eh="stamina"></em><b class="mono" data-ev="stamina"></b></span>
+          </div>
         </div>
         <div class="exp-head-right">
           <span class="exp-turns" role="status"></span>
@@ -293,11 +325,8 @@ export function openExplore({ container, clock, playerName = '', onClose, onFind
 
       <div class="exp-probe" hidden>
         <button type="button" class="exp-probe-btn">
-          <span class="exp-probe-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 19h16"/><path d="M7 19V9l5-4 5 4v10"/><path d="M10 12h4"/>
-              <path d="M9 19v-3h6v3"/></svg>
+          <span class="exp-probe-thumb" aria-hidden="true">
+            <img src="${BASE_URL}assets/art/banners/probe-wreck-banner.webp" alt="" width="84" height="54" loading="lazy" decoding="async">
           </span>
           <span class="exp-probe-body">
             <span class="exp-probe-title"></span>
@@ -348,9 +377,12 @@ export function openExplore({ container, clock, playerName = '', onClose, onFind
     state.cells.forEach((cell, i) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'exp-cell' + (cell.done ? ' is-done' : '');
+      const kind = TERRAIN_KIND[cell.type] || 'geo';
+      const coord = 'ABCDE'[Math.floor(i / 4)] + String((i % 4) + 1);
+      btn.className = 'exp-cell exp-kind-' + kind + (cell.done ? ' is-done' : '');
       btn.dataset.index = String(i);
       btn.innerHTML = `
+        <span class="exp-cell-coord mono" aria-hidden="true">${coord}</span>
         <span class="exp-cell-icon" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
             stroke-linecap="round" stroke-linejoin="round">${TERRAIN_ICONS[cell.type] || TERRAIN_ICONS.rock}</svg>
@@ -369,20 +401,58 @@ export function openExplore({ container, clock, playerName = '', onClose, onFind
 
   /* ---------- đếm lượt ---------- */
 
+  function refillCells(daysPassed) {
+    if (daysPassed <= 0) return 0;
+    const doneIndices = [];
+    for (let idx = 0; idx < state.cells.length; idx += 1) {
+      if (state.cells[idx] && state.cells[idx].done) doneIndices.push(idx);
+    }
+    if (!doneIndices.length) return 0;
+    const quota = Math.min(doneIndices.length, daysPassed * REFILL_PER_DAY);
+    for (let k = 0; k < quota; k += 1) {
+      const pick = Math.floor(Math.random() * doneIndices.length);
+      const cellIdx = doneIndices.splice(pick, 1)[0];
+      state.cells[cellIdx].done = false;
+    }
+    return quota;
+  }
+
+  function syncMapCells() {
+    if (!map) return;
+    for (const btn of map.querySelectorAll('.exp-cell')) {
+      const idx = Number(btn.dataset.index);
+      const cell = state.cells[idx];
+      if (!cell) continue;
+      btn.classList.toggle('is-done', !!cell.done);
+      const nameEl = btn.querySelector('.exp-cell-name');
+      const label = nameEl ? nameEl.textContent : tr('exp.terrain.' + cell.type);
+      btn.title = cell.done ? tr('exp.done') + ': ' + label : label;
+    }
+  }
+
   function checkNewDay() {
     if (!clock) return;
     const s = clock.state();
     if (s.day !== state.day) {
+      const diff = s.day - state.day;
       state.day = s.day;
       state.tripsLeft = MAX_TRIPS_PER_DAY;
+      if (diff > 0) refillCells(diff);
       saveState(state);
       renderTurns();
+      syncMapCells();
     }
   }
 
   function renderTurns() {
     turnsEl.textContent = tr('exp.turnsLeft').replace('{n}', String(state.tripsLeft));
     turnsEl.classList.toggle('is-out', state.tripsLeft <= 0);
+    const doneCount = state.cells.filter((c) => c && c.done).length;
+    const st = stats && typeof stats.get === 'function' ? stats.get() : null;
+    const setEv = (k, v) => { const n = q(`[data-ev="${k}"]`); if (n) n.textContent = v; };
+    setEv('scanned', `${doneCount}/${state.cells.length}`);
+    setEv('power', st ? `${Math.round(st.power)}%` : '--');
+    setEv('stamina', st ? `${Math.round(st.stamina)}%` : '--');
   }
 
   /* ---------- cầu nối chuỗi xác tàu thăm dò ----------
@@ -430,13 +500,16 @@ export function openExplore({ container, clock, playerName = '', onClose, onFind
   function advanceHour(hours) {
     if (!clock || typeof clock.skipTo !== 'function') return;
     const s = clock.state();
-    const target = s.minutes + hours * 60;
-    if (target < 24 * 60) clock.skipTo(target);
+    const target = Math.floor(s.minutes + hours * 60);
+    const wrapped = ((target % (24 * 60)) + (24 * 60)) % (24 * 60);
+    clock.skipTo(wrapped);
   }
 
   /* ---------- thám hiểm một ô ---------- */
 
   let searching = false;
+  let searchIv = null;
+  let searchRaf = 0;
 
   function onCellClick(i, btn) {
     checkNewDay();
@@ -446,6 +519,15 @@ export function openExplore({ container, clock, playerName = '', onClose, onFind
       playClick();
       showToast(footEl, tr('exp.turnsOut'));
       return;
+    }
+    if (stats && typeof stats.exploreCost === 'function') {
+      const costRes = stats.exploreCost(1);
+      if (!costRes || !costRes.ok) {
+        playClick();
+        showToast(footEl, tr('exp.noStamina'));
+        return;
+      }
+      if (typeof stats.save === 'function') stats.save();
     }
     playClick();
     searching = true;
@@ -464,30 +546,34 @@ export function openExplore({ container, clock, playerName = '', onClose, onFind
        vì hai đường có thể cùng chạm đích trong một nhịp. */
     let done = false;
     const finishOnce = (now) => {
-      if (done) return;
+      if (done || !el.isConnected) return;
       const p = Math.min(1, (now - start) / duration);
       fill.style.width = (p * 100).toFixed(1) + '%';
       if (p < 1) return;
       done = true;
-      clearInterval(iv);
+      clearInterval(searchIv);
+      searchIv = null;
+      searchRaf = 0;
       finish(i, btn);
     };
 
     function tick(now) {
-      if (done) return;
+      if (done || !el.isConnected) return;
       const p = Math.min(1, (now - start) / duration);
       fill.style.width = (p * 100).toFixed(1) + '%';
       if (p < 1) {
-        requestAnimationFrame(tick);
+        searchRaf = requestAnimationFrame(tick);
       } else {
         done = true;
-        clearInterval(iv);
+        clearInterval(searchIv);
+        searchIv = null;
+        searchRaf = 0;
         finish(i, btn);
       }
     }
 
-    const iv = setInterval(() => finishOnce(performance.now()), 100);
-    requestAnimationFrame(tick);
+    searchIv = setInterval(() => finishOnce(performance.now()), 100);
+    searchRaf = requestAnimationFrame(tick);
   }
 
   function finish(i, btn) {
@@ -503,13 +589,23 @@ export function openExplore({ container, clock, playerName = '', onClose, onFind
     const outcome = rollOutcome();
     let kind, name, note;
 
+    let foundItemId = null;
     if (outcome === 'found' || outcome === 'drain') {
       const item = rollItem();
+      foundItemId = item.id;
       kind = tr('exp.result.' + outcome);
       name = tr('exp.item.' + item.id) + ' ×' + item.qty;
       note = outcome === 'drain'
         ? tr('exp.msg.drain')
         : tr('exp.msg.hour');
+      if (outcome === 'drain' && stats) {
+        if (typeof stats.drainPower === 'function') {
+          stats.drainPower(DRAIN_PCT);
+        } else if (typeof stats.devPatch === 'function' && typeof stats.get === 'function') {
+          stats.devPatch({ power: Math.max(0, stats.get().power - DRAIN_PCT) });
+        }
+        if (typeof stats.save === 'function') stats.save();
+      }
       if (onFind) onFind({ id: item.id, name: tr('exp.item.' + item.id), qty: item.qty });
     } else if (outcome === 'nothing') {
       kind = tr('exp.result.nothing');
@@ -521,8 +617,13 @@ export function openExplore({ container, clock, playerName = '', onClose, onFind
       note = tr('exp.msg.incident') + ' ' + tr('exp.msg.hour');
     }
 
-    resultIcon.innerHTML = RESULT_ICONS[outcome];
-    resultIcon.className = 'exp-result-icon exp-ri-' + outcome;
+    if (foundItemId && ITEM_ICONS[foundItemId]) {
+      resultIcon.innerHTML = `<img class="exp-result-img" src="${BASE_URL}${ITEM_ICONS[foundItemId]}" alt="" width="52" height="52" decoding="async">`;
+      resultIcon.className = 'exp-result-icon has-img exp-ri-' + outcome;
+    } else {
+      resultIcon.innerHTML = RESULT_ICONS[outcome];
+      resultIcon.className = 'exp-result-icon exp-ri-' + outcome;
+    }
     resultKind.textContent = kind;
     resultName.textContent = name;
     resultNote.textContent = note;
@@ -566,6 +667,10 @@ export function openExplore({ container, clock, playerName = '', onClose, onFind
   function applyTexts() {
     q('.exp-title').textContent = tr('exp.title');
     q('.exp-subtitle').textContent = tr('exp.subtitle');
+    ['scanned', 'power', 'stamina'].forEach((k) => {
+      const n = q(`[data-eh="${k}"]`);
+      if (n) n.textContent = tr('exp.hud.' + k);
+    });
     closeBtn.setAttribute('aria-label', tr('exp.close'));
     renderTurns();
     for (const btn of map.querySelectorAll('.exp-cell')) {
@@ -610,6 +715,8 @@ export function openExplore({ container, clock, playerName = '', onClose, onFind
   function destroy() {
     unLang();
     unTick();
+    clearInterval(searchIv);
+    if (searchRaf) cancelAnimationFrame(searchRaf);
     clearTimeout(footTimer);
     el.remove();
   }

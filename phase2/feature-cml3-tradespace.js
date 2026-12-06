@@ -23,6 +23,55 @@ import { getLang, onLangChange } from '../i18n.js';
 const BASE = new URL('.', import.meta.url).href;
 const DATA_URL = new URL('../data/nasa/rescue_modules.json', import.meta.url).href;
 
+let uiSfx = null;
+import(new URL('../ui-sfx.js', import.meta.url).href)
+  .then((m) => { uiSfx = m; })
+  .catch(() => { uiSfx = null; });
+
+let lastSfxHoverAt = 0;
+function sfxHover() {
+  if (!uiSfx || typeof uiSfx.playUiHover !== 'function') return;
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (now - lastSfxHoverAt < 55) return;
+  lastSfxHoverAt = now;
+  uiSfx.playUiHover();
+}
+function sfxToggle(on = true) {
+  if (uiSfx && typeof uiSfx.playUiToggle === 'function') uiSfx.playUiToggle(on);
+}
+function sfxConfirm() {
+  if (uiSfx && typeof uiSfx.playUiConfirm === 'function') uiSfx.playUiConfirm();
+}
+function sfxWarn() {
+  if (uiSfx && typeof uiSfx.playUiLocked === 'function') uiSfx.playUiLocked();
+}
+function sfxModal(open = true) {
+  if (uiSfx && typeof uiSfx.playUiModal === 'function') uiSfx.playUiModal(open);
+}
+
+function partArtUrl(artId) {
+  return new URL('./assets/art/parts/' + artId + '.webp', import.meta.url).href;
+}
+
+const GROUP_DEFAULT_ART = {
+  launcher: 'launcher_falcon_heavy',
+  propulsion: 'prop_chemical_320',
+  propellant: 'tank_propellant_main',
+  power: 'power_solar_rosa',
+  comms: 'comms_high_gain',
+  edl: 'sensor_edl_suite',
+  shielding: 'shield_radiation',
+};
+
+function artIdFor(group, itemOrId) {
+  const id = typeof itemOrId === 'string' ? itemOrId : (itemOrId && itemOrId.id);
+  if (!id) return GROUP_DEFAULT_ART[group] || 'launcher_falcon_heavy';
+  if (group === 'launcher' || (typeof itemOrId === 'object' && itemOrId && itemOrId.isVehicle)) {
+    return id.startsWith('launcher_') ? id : 'launcher_' + id;
+  }
+  return id;
+}
+
 /* ============================================================
    CHUỖI SONG NGỮ CỦA RIÊNG MÀN NÀY
    ============================================================ */
@@ -40,6 +89,7 @@ const STR = {
     stageEmpty: 'Tàu chưa có gì ngoài khung thân. Chọn linh kiện để lắp.',
     massReadout: 'Tải trọng phóng',
     costReadout: 'Chi phí',
+    budgetReadout: 'Ngân sách còn dư',
     dryReadout: 'Khối lượng khô',
 
     shipHull: 'Thân chính',
@@ -51,31 +101,64 @@ const STR = {
 
     groupLauncher: 'Tên lửa đẩy',
     groupLauncherNasa: 'Launch vehicle',
+    groupPropulsion: 'Động cơ đẩy',
+    groupPropulsionNasa: 'Propulsion',
+    groupPropellant: 'Bình nhiên liệu',
+    groupPropellantNasa: 'Propellant tanks',
     groupPower: 'Nguồn điện',
     groupPowerNasa: 'Power system',
     groupComms: 'Liên lạc',
     groupCommsNasa: 'Communications',
     groupEdl: 'Hạ cánh',
     groupEdlNasa: 'Entry, descent and landing',
+    groupShielding: 'Che chắn bức xạ (tùy chọn)',
+    groupShieldingNasa: 'Radiation shielding',
 
-    hintLauncher: 'Tên lửa càng lớn thì chở được tàu càng nặng, nhưng tiền phóng tăng vọt. Tên lửa SLS một mình đã ngốn hơn nửa ngân sách.',
+    hintLauncher: 'Tên lửa càng lớn thì chở được tàu càng nặng, nhưng tiền phóng tăng vọt. Tên lửa SLS một mình đã ngốn phần lớn ngân sách.',
     hintLauncherNasa: 'Dry mass margin',
+    hintPropulsion: 'Isp cao giúp giảm mạnh lượng nhiên liệu cần mang, nhưng động cơ NTP nặng và đắt hơn hẳn động cơ hóa học hay hypergolic.',
+    hintPropellant: 'Mỗi bình mang 21 tấn nhiên liệu (23,4 tấn cả vỏ). Động cơ Isp 450 cần 2 bình để đủ 6.650 m/s.',
     hintPower: 'Sao Hỏa hay có bão bụi che nắng, pin mặt trời giữa bão thì sập nguồn.',
     hintPowerNasa: 'Power margin',
     hintComms: 'Hàng trăm triệu ki lô mét làm sóng rất yếu, cần chảo đủ mạnh để Trái Đất nghe được.',
     hintCommsNasa: 'Comms link margin',
     hintEdl: 'Bộ cảm biến giúp hạ cánh chính xác nhưng là khối lượng không phục vụ việc cứu người.',
+    hintShielding: 'Chắn khoảng 40% bức xạ vũ trụ. Là khối lượng chết, nhưng bắt buộc khi có cảnh báo bão mặt trời.',
+
+    tankUnit: '{n}× Bình nhiên liệu chính',
+    tankSub: '{fuel} kg nhiên liệu · tổng ướt {wet} kg',
 
     warnSolar: 'Sao Hỏa hay có bão bụi che nắng, pin mặt trời giữa bão thì sập nguồn. Hãy tính tới chuyện mất điện vài tuần.',
     warnRtg: 'RTG dùng plutonium 238 nên phải có giấy phép an toàn hạt nhân trước khi phóng, và quy trình duyệt mất nhiều tháng.',
     warnRtgOk: 'Giấy phép hạt nhân đã có, nhưng RTG chỉ cho 110 W nên không đủ cho hệ sinh hoạt lớn.',
 
     cardMass: 'Khối lượng',
-        cardCost: 'Chi phí',
-        cardPower: 'Điện',
-        cardPick: 'Lắp bộ phận này',
-        cardPicked: 'Đang lắp',
-        cardNotFit: 'Không lắp',
+    cardLift: 'Sức chở',
+    cardCost: 'Chi phí',
+    cardPower: 'Điện',
+    cardIsp: 'Isp',
+    cardPick: 'Lắp bộ phận này',
+    cardPicked: 'Đang lắp',
+    cardNotFit: 'Không lắp',
+    badgeOverBudget: 'Vượt ngân sách',
+    badgeOverMass: 'Quá tải tên lửa',
+    slotLauncher: 'Đẩy',
+    slotPropulsion: 'Động cơ',
+    slotPropellant: 'Nhiên liệu',
+    slotPower: 'Điện',
+    slotComms: 'Liên lạc',
+    slotEdl: 'Hạ cánh',
+    slotShielding: 'Bức xạ',
+
+    presetTitle: 'Cấu hình chiến thuật',
+    presetEconomy: 'Tiết kiệm',
+    presetEconomySub: 'Dư 489M',
+    presetBalanced: 'Cân bằng',
+    presetBalancedSub: 'NTP · Dư tải',
+    presetFast: 'Cứu nhanh',
+    presetFastSub: '180 ngày · Giáp',
+    deltaLift: 'Sức chở',
+    deltaPreview: 'So sánh',
 
     fitYes: 'Đã lắp',
     fitNo: 'Chưa lắp',
@@ -90,11 +173,17 @@ const STR = {
     gaugePowerNasa: 'Power Margin',
     gaugeComms: 'Độ rõ sóng liên lạc',
     gaugeCommsNasa: 'Comms Link Margin',
+    gaugeBudget: 'Ngân sách còn dư',
+    gaugeBudgetNasa: 'Mission Cost Cap',
     gaugeNeed: 'tối thiểu 35 phần trăm dự phòng',
     gaugeNoteTime: '{v} sol trên giới hạn {l} sol đồng đội còn sống',
     gaugeNoteMass: '{v} kg trên sức chở {l} kg',
     gaugeNotePower: '{v} W trên mức phát {l} W',
     gaugeNoteComms: 'trễ một chiều {v} phút trên ngưỡng {l} phút',
+    gaugeNoteBudgetOk: 'Chi {v} / {l} triệu USD · còn dư {rem} triệu USD ({pct}%)',
+    gaugeNoteBudgetOver: 'Chi {v} / {l} triệu USD · vượt trần {over} triệu USD',
+    budgetLeftShort: 'Còn {rem} triệu USD',
+    budgetOverShort: 'Vượt {over} triệu USD',
 
     statusOk: 'An toàn',
     statusWarn: 'Sát giới hạn',
@@ -113,7 +202,7 @@ const STR = {
     loadErr: 'Không nạp được danh mục linh kiện. Kiểm tra file rescue_modules.json.',
     noEngine: 'Không tìm thấy bộ máy sứ mệnh. Màn này cần phase2-engine.js.',
 
-    liftToLeo: 'Sức chở {n} kg lên quỹ đạo thấp',
+    liftToLeo: 'Sức chở {n} kg lên LEO',
     unitKg: 'kg',
     unitMusd: 'triệu USD',
   },
@@ -130,6 +219,7 @@ const STR = {
     stageEmpty: 'The ship is just a bare hull. Choose parts to build it up.',
     massReadout: 'Launch mass',
     costReadout: 'Cost',
+    budgetReadout: 'Budget left',
     dryReadout: 'Dry mass',
 
     shipHull: 'Main hull',
@@ -141,31 +231,64 @@ const STR = {
 
     groupLauncher: 'Launch vehicle',
     groupLauncherNasa: 'Launch vehicle',
+    groupPropulsion: 'Propulsion',
+    groupPropulsionNasa: 'Propulsion',
+    groupPropellant: 'Propellant tanks',
+    groupPropellantNasa: 'Propellant',
     groupPower: 'Power',
     groupPowerNasa: 'Power system',
     groupComms: 'Communications',
     groupCommsNasa: 'Communications',
     groupEdl: 'Landing',
     groupEdlNasa: 'Entry, descent and landing',
+    groupShielding: 'Radiation shield (optional)',
+    groupShieldingNasa: 'Radiation shielding',
 
-    hintLauncher: 'A bigger rocket lifts a heavier ship, but the launch price jumps hard. SLS alone eats more than half the budget.',
+    hintLauncher: 'A bigger rocket lifts a heavier ship, but the launch price jumps hard. SLS alone eats most of the budget.',
     hintLauncherNasa: 'Dry mass margin',
+    hintPropulsion: 'High Isp slashes propellant mass, but NTP is far heavier and costlier than chemical or hypergolic engines.',
+    hintPropellant: 'Each tank holds 21 t propellant (23.4 t wet). Isp 450 needs 2 tanks to reach 6,650 m/s.',
     hintPower: 'Mars has dust storms that block the Sun, and a solar array loses power in the middle of one.',
     hintPowerNasa: 'Power margin',
     hintComms: 'Hundreds of millions of kilometres make the signal very weak, so the dish has to be strong enough for Earth to hear it.',
     hintCommsNasa: 'Comms link margin',
     hintEdl: 'The sensor suite buys a precise landing, but it is mass that serves nothing on the rescue itself.',
+    hintShielding: 'Blocks roughly 40% of cosmic radiation. Dead mass normally, but mandatory during Solar Flare alerts.',
+
+    tankUnit: '{n}× Main propellant tank',
+    tankSub: '{fuel} kg fuel · {wet} kg wet',
 
     warnSolar: 'Mars has dust storms that block the Sun, and a solar array loses power in the middle of one. Plan for weeks without sunlight.',
     warnRtg: 'An RTG runs on plutonium 238, so it needs a nuclear safety licence before launch, and that review takes months.',
     warnRtgOk: 'The nuclear licence is in hand, but an RTG gives only 110 W, not enough for a large life support load.',
 
     cardMass: 'Mass',
-        cardCost: 'Cost',
-        cardPower: 'Power',
-        cardPick: 'Fit this part',
-        cardPicked: 'Fitted',
-        cardNotFit: 'Leave out',
+    cardLift: 'Lift',
+    cardCost: 'Cost',
+    cardPower: 'Power',
+    cardIsp: 'Isp',
+    cardPick: 'Fit this part',
+    cardPicked: 'Fitted',
+    cardNotFit: 'Leave out',
+    badgeOverBudget: 'Over budget',
+    badgeOverMass: 'Over capacity',
+    slotLauncher: 'Launch',
+    slotPropulsion: 'Engine',
+    slotPropellant: 'Fuel',
+    slotPower: 'Power',
+    slotComms: 'Comms',
+    slotEdl: 'EDL',
+    slotShielding: 'Shield',
+
+    presetTitle: 'Tactical presets',
+    presetEconomy: 'Economy',
+    presetEconomySub: '489M spare',
+    presetBalanced: 'Balanced',
+    presetBalancedSub: 'NTP · High spare',
+    presetFast: 'Fast Rescue',
+    presetFastSub: '180d · Shielded',
+    deltaLift: 'Lift',
+    deltaPreview: 'Delta',
 
     fitYes: 'Fitted',
     fitNo: 'Not fitted',
@@ -180,11 +303,17 @@ const STR = {
     gaugePowerNasa: 'Power Margin',
     gaugeComms: 'Signal clarity',
     gaugeCommsNasa: 'Comms Link Margin',
+    gaugeBudget: 'Budget remaining',
+    gaugeBudgetNasa: 'Mission Cost Cap',
     gaugeNeed: 'at least 35 percent spare required',
     gaugeNoteTime: '{v} sols against a limit of {l} sols the crew can hold out',
     gaugeNoteMass: '{v} kg against a {l} kg capacity',
     gaugeNotePower: '{v} W against {l} W generated',
     gaugeNoteComms: 'a {v} minute one way delay against a {l} minute limit',
+    gaugeNoteBudgetOk: 'Spent {v} / {l} M USD · {rem} M USD left ({pct}%)',
+    gaugeNoteBudgetOver: 'Spent {v} / {l} M USD · over cap by {over} M USD',
+    budgetLeftShort: '{rem} M USD left',
+    budgetOverShort: 'Over {over} M USD',
 
     statusOk: 'Safe',
     statusWarn: 'Near the limit',
@@ -203,7 +332,7 @@ const STR = {
     loadErr: 'Could not load the parts catalogue. Check rescue_modules.json.',
     noEngine: 'Mission engine not found. This screen needs phase2-engine.js.',
 
-    liftToLeo: 'Lifts {n} kg to low Earth orbit',
+    liftToLeo: '{n} kg to LEO',
     unitKg: 'kg',
     unitMusd: 'M USD',
   },
@@ -236,13 +365,34 @@ function fmt(n, digits = 0) {
   return (neg ? '-' : '') + parts.join(dec);
 }
 
-function injectCss() {
-  if (document.querySelector('link[data-phase2-cml3]')) return;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = BASE + 'css-cml3.css';
-  link.dataset.phase2Cml3 = '1';
-  document.head.appendChild(link);
+let cml3CssReady = false;
+
+function injectCss(onReady) {
+  let link = document.querySelector('link[data-phase2-cml3]');
+  if (link) {
+    if (cml3CssReady || link.sheet) {
+      cml3CssReady = true;
+      if (typeof onReady === 'function') onReady();
+      return true;
+    }
+  } else {
+    link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = BASE + 'css-cml3.css';
+    link.dataset.phase2Cml3 = '1';
+    document.head.appendChild(link);
+  }
+  let settled = false;
+  const finish = () => {
+    if (settled) return;
+    settled = true;
+    cml3CssReady = true;
+    if (typeof onReady === 'function') onReady();
+  };
+  link.addEventListener('load', finish, { once: true });
+  link.addEventListener('error', finish, { once: true });
+  setTimeout(finish, 120);
+  return false;
 }
 
 /* ============================================================
@@ -462,14 +612,67 @@ const SHIP = `
 const GROUPS = [
   {
     id: 'launcher',
+    slotKey: 'slotLauncher',
     labelKey: 'groupLauncher',
     nasaKey: 'groupLauncherNasa',
     hintKey: 'hintLauncher',
     source: 'launcher',
   },
-  { id: 'power', labelKey: 'groupPower', nasaKey: 'groupPowerNasa', hintKey: 'hintPower', source: 'modules' },
-  { id: 'comms', labelKey: 'groupComms', nasaKey: 'groupCommsNasa', hintKey: 'hintComms', source: 'modules' },
-  { id: 'edl', labelKey: 'groupEdl', nasaKey: 'groupEdlNasa', hintKey: 'hintEdl', source: 'modules' },
+  { id: 'propulsion', slotKey: 'slotPropulsion', labelKey: 'groupPropulsion', nasaKey: 'groupPropulsionNasa', hintKey: 'hintPropulsion', source: 'modules' },
+  { id: 'propellant', slotKey: 'slotPropellant', labelKey: 'groupPropellant', nasaKey: 'groupPropellantNasa', hintKey: 'hintPropellant', source: 'modules' },
+  { id: 'power', slotKey: 'slotPower', labelKey: 'groupPower', nasaKey: 'groupPowerNasa', hintKey: 'hintPower', source: 'modules' },
+  { id: 'comms', slotKey: 'slotComms', labelKey: 'groupComms', nasaKey: 'groupCommsNasa', hintKey: 'hintComms', source: 'modules' },
+  { id: 'edl', slotKey: 'slotEdl', labelKey: 'groupEdl', nasaKey: 'groupEdlNasa', hintKey: 'hintEdl', source: 'modules', toggleable: true },
+  { id: 'shielding', slotKey: 'slotShielding', labelKey: 'groupShielding', nasaKey: 'groupShieldingNasa', hintKey: 'hintShielding', source: 'modules', toggleable: true },
+];
+
+/* Ba cấu hình chiến thuật hợp lệ để người chơi thử nhanh các hướng đánh đổi. */
+const PRESETS = [
+  {
+    id: 'economy',
+    labelKey: 'presetEconomy',
+    subKey: 'presetEconomySub',
+    patches: [
+      { group: 'launcher', part: 'sls_block1' },
+      { group: 'propulsion', part: 'prop_hypergolic_450' },
+      { group: 'propellant', part: 'tank_propellant_main', count: 2 },
+      { group: 'power', part: 'power_solar_rosa' },
+      { group: 'comms', part: 'comms_high_gain' },
+      { group: 'edl', part: 'sensor_edl_suite' },
+      { group: 'shielding', part: null },
+      { group: 'trajectory', part: 'hohmann' },
+    ],
+  },
+  {
+    id: 'balanced',
+    labelKey: 'presetBalanced',
+    subKey: 'presetBalancedSub',
+    patches: [
+      { group: 'launcher', part: 'sls_block1' },
+      { group: 'propulsion', part: 'prop_nuclear_ntp_900' },
+      { group: 'propellant', part: 'tank_propellant_main', count: 1 },
+      { group: 'power', part: 'power_solar_rosa' },
+      { group: 'comms', part: 'comms_high_gain' },
+      { group: 'edl', part: 'sensor_edl_suite' },
+      { group: 'shielding', part: null },
+      { group: 'trajectory', part: 'hohmann' },
+    ],
+  },
+  {
+    id: 'fast',
+    labelKey: 'presetFast',
+    subKey: 'presetFastSub',
+    patches: [
+      { group: 'launcher', part: 'sls_block1' },
+      { group: 'propulsion', part: 'prop_nuclear_ntp_900' },
+      { group: 'propellant', part: 'tank_propellant_main', count: 1 },
+      { group: 'power', part: 'power_solar_rosa' },
+      { group: 'comms', part: 'comms_high_gain' },
+      { group: 'edl', part: 'sensor_edl_suite' },
+      { group: 'shielding', part: 'shield_radiation' },
+      { group: 'trajectory', part: 'fast_transit' },
+    ],
+  },
 ];
 
 /* Nhóm nào gắn vào lớp SVG nào. */
@@ -510,7 +713,9 @@ const SHELL = `
         <dl class="cml3-stage-read">
           <div><dt data-l="massReadout"></dt><dd class="mono" data-read="mass">0</dd></div>
           <div><dt data-l="costReadout"></dt><dd class="mono" data-read="cost">0</dd></div>
+          <div><dt data-l="budgetReadout"></dt><dd class="mono" data-read="budget">0</dd></div>
         </dl>
+        <div class="cml3-stage-delta mono" data-stage-delta hidden aria-live="polite"></div>
       </div>
 
       <div class="cml3-stage-canvas">
@@ -530,6 +735,7 @@ const SHELL = `
         <p class="cml3-gauges-sub" data-l="gaugesSub"></p>
       </div>
       <div class="cml3-gauge-list"></div>
+      <div class="cml3-budget-wrap"></div>
       <p class="cml3-warn" role="status" aria-live="polite" hidden></p>
       <div class="cml3-actions">
         <button type="button" class="cml3-next">
@@ -570,12 +776,14 @@ export function mountCml3(opts = {}) {
   const container = opts.container || opts.host;
   const engine = opts.engine || window.phase2Engine;
   const onNext = opts.onNext || opts.onDone;
-  injectCss();
 
   const host = container || document.body;
   const root = document.createElement('div');
   root.className = 'cml3-root';
   root.innerHTML = SHELL;
+  if (!injectCss(() => { root.style.opacity = ''; })) {
+    root.style.opacity = '0';
+  }
   host.appendChild(root);
 
   const q = (s) => root.querySelector(s);
@@ -599,18 +807,22 @@ export function mountCml3(opts = {}) {
   }
 
   /* Thẻ linh kiện: mỗi nhóm một danh sách. */
-  const partsByGroup = { launcher: [], power: [], comms: [], edl: [] };
+  const partsByGroup = { launcher: [], propulsion: [], propellant: [], power: [], comms: [], edl: [], shielding: [] };
 
   const CAT_TO_GROUP = {
+    propulsion: 'propulsion',
     power: 'power',
     communications: 'comms',
     science_and_edl: 'edl',
+    shielding: 'shielding',
   };
 
   function buildCatalog() {
     if (!DATA) return;
     const modules = DATA.modules || [];
     const idx = DATA.module_index || {};
+
+    for (const k of Object.keys(partsByGroup)) partsByGroup[k] = [];
 
     for (const [cat, ids] of Object.entries(idx)) {
       const group = CAT_TO_GROUP[cat];
@@ -619,6 +831,24 @@ export function mountCml3(opts = {}) {
         const m = modules.find((x) => x.id === id);
         if (m) partsByGroup[group].push(m);
       }
+    }
+
+    const tank = modules.find((x) => x.id === 'tank_propellant_main');
+    if (tank) {
+      [1, 2, 3].forEach((count) => {
+        const fuel = (tank.propellant_kg || 0) * count;
+        const wet = ((tank.mass_kg || 0) + (tank.propellant_kg || 0)) * count;
+        partsByGroup.propellant.push({
+          ...tank,
+          count,
+          mass_kg: wet,
+          cost_musd: (tank.cost_musd || 0) * count,
+          name_vi: `${count}× ${tank.name_vi}`,
+          name_en: `${count}× ${tank.name_en}`,
+          sub_vi: `${fmt(fuel, 0)} kg nhiên liệu · ${fmt(wet, 0)} kg tổng`,
+          sub_en: `${fmt(fuel, 0)} kg fuel · ${fmt(wet, 0)} kg wet`,
+        });
+      });
     }
 
     const vehicles = (DATA.reference_launchers && DATA.reference_launchers.vehicles) || [];
@@ -635,20 +865,100 @@ export function mountCml3(opts = {}) {
       .sort((a, b) => a.capacity_leo_kg - b.capacity_leo_kg);
   }
 
-  /* ---------- dựng cột thẻ ---------- */
+  /* ---------- dựng cột thẻ theo khe trang bị (loadout tabs) ---------- */
+
+  let activeGroupTab = 'launcher';
+
+  function setActiveTab(groupId, withSound = false) {
+    if (!GROUPS.some((g) => g.id === groupId)) return;
+    const changed = activeGroupTab !== groupId;
+    activeGroupTab = groupId;
+    if (withSound && changed) sfxToggle(true);
+    qa('.cml3-tab').forEach((b) => {
+      const on = b.dataset.tab === groupId;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    qa('.cml3-group').forEach((sec) => {
+      sec.classList.toggle('is-active-tab', sec.dataset.group === groupId);
+    });
+  }
+
+  function applyPreset(presetId) {
+    if (destroyed) return;
+    const preset = PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+    const sel = current();
+    try {
+      if (!sel.objective) engine.updateSelection({ group: 'objective', part: 'mav_kit' });
+      if (!sel.supplies) engine.updateSelection({ group: 'supplies', part: 'supplies_crew_three' });
+      preset.patches.forEach((patch) => {
+        engine.updateSelection(patch);
+      });
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[cml3] applyPreset lỗi', err);
+    }
+    sfxConfirm();
+    syncShip(true);
+    updateGauges();
+    const afterSel = current();
+    showGroupWarn('power', afterSel.power || null);
+  }
 
   function renderParts() {
     const wrap = q('.cml3-parts');
-    wrap.innerHTML = '';
+    qa('.cml3-presets, .cml3-tabs, .cml3-group, .cml3-opt-none, .cml3-fatal').forEach((n) => n.remove());
+
+    const presetBar = document.createElement('div');
+    presetBar.className = 'cml3-presets';
+    presetBar.setAttribute('role', 'group');
+    presetBar.setAttribute('aria-label', T('presetTitle'));
+    presetBar.innerHTML = `
+      <span class="cml3-presets-lbl mono">${escapeHtml(T('presetTitle'))}</span>
+      <div class="cml3-presets-row">
+        ${PRESETS.map((p) => `
+          <button type="button" class="cml3-preset" data-preset="${p.id}" aria-pressed="false">
+            <span class="cml3-preset-name">${escapeHtml(T(p.labelKey))}</span>
+            <span class="cml3-preset-sub mono">${escapeHtml(T(p.subKey))}</span>
+          </button>`).join('')}
+      </div>`;
+    wrap.appendChild(presetBar);
+
+    const tabBar = document.createElement('div');
+    tabBar.className = 'cml3-tabs';
+    tabBar.setAttribute('role', 'tablist');
+    GROUPS.forEach((g) => {
+      const tb = document.createElement('button');
+      tb.type = 'button';
+      tb.className = 'cml3-tab' + (g.id === activeGroupTab ? ' is-active' : '');
+      tb.dataset.tab = g.id;
+      tb.setAttribute('role', 'tab');
+      tb.setAttribute('aria-selected', g.id === activeGroupTab ? 'true' : 'false');
+      const artId = GROUP_DEFAULT_ART[g.id] || 'launcher_falcon_heavy';
+      tb.innerHTML = `
+        <span class="cml3-tab-ico" aria-hidden="true">
+          <img class="cml3-tab-img" src="${partArtUrl(artId)}" alt="" width="48" height="48" loading="lazy" decoding="async">
+        </span>
+        <span class="cml3-tab-lbl">${escapeHtml(T(g.slotKey || g.labelKey))}</span>
+        <i class="cml3-tab-dot" aria-hidden="true"></i>`;
+      tabBar.appendChild(tb);
+    });
+    wrap.appendChild(tabBar);
 
     GROUPS.forEach((g) => {
       const sec = document.createElement('section');
-      sec.className = 'cml3-group';
+      sec.className = 'cml3-group' + (g.id === activeGroupTab ? ' is-active-tab' : '');
       sec.dataset.group = g.id;
 
       const head = document.createElement('div');
       head.className = 'cml3-group-head';
+      const headArtId = GROUP_DEFAULT_ART[g.id] || 'launcher_falcon_heavy';
       head.innerHTML = `
+        <span class="cml3-group-ico" data-group-ico="${g.id}" aria-hidden="true">
+          <img class="cml3-group-img" src="${partArtUrl(headArtId)}" alt="" width="384" height="384" loading="lazy" decoding="async">
+          <span class="cml3-group-ico-fb">${svgIcon(g.id === 'launcher' ? 'launcher' : headArtId, 'cml3-ico')}</span>
+        </span>
         <div class="cml3-group-titles">
           <h3 class="cml3-group-title">${T(g.labelKey)}</h3>
           <p class="cml3-group-nasa mono">${T(g.nasaKey)}</p>
@@ -669,56 +979,61 @@ export function mountCml3(opts = {}) {
               card.className = 'cml3-opt';
               card.dataset.group = g.id;
               card.dataset.part = m.id;
+              if (m.count) card.dataset.count = String(m.count);
               card.setAttribute('role', 'radio');
               card.setAttribute('aria-checked', 'false');
 
               const name = m.isVehicle ? m.name_vi : pick(m, 'name');
-              /* Tên lửa đẩy: tên thương mại giữ nguyên vì là danh từ riêng,
-                 còn dòng phụ ghi sức chở lên quỹ đạo thấp bằng lời thường.
-                 Module: dòng phụ là tên ngôn ngữ kia (song ngữ). */
-              const sub = m.isVehicle
-                ? T('liftToLeo', { n: fmt(m.capacity_leo_kg, 0) })
-                : (getLang() === 'en' ? m.name_vi : m.name_en) || pick(m, 'name');
-              const massTxt = m.isVehicle
-                ? fmt(m.capacity_leo_kg, 0)
-                : fmt(m.mass_kg, 0);
-              const trade = m.isVehicle ? T(g.hintKey) : pick(m, 'tradeoff');
+              let sub = '';
+              if (m.isVehicle) {
+                sub = T('liftToLeo', { n: fmt(m.capacity_leo_kg, 0) });
+              } else if (m.sub_vi) {
+                sub = getLang() === 'en' ? m.sub_en : m.sub_vi;
+              } else {
+                const subBits = [];
+                if (Number.isFinite(m.mass_kg) && m.mass_kg > 0) subBits.push(fmt(m.mass_kg, 0) + ' ' + T('unitKg'));
+                if (Number.isFinite(m.power_w) && m.power_w !== 0 && g.id !== 'power') {
+                  subBits.push((m.power_w > 0 ? '+' : '') + fmt(m.power_w, 0) + ' W');
+                }
+                if (Number.isFinite(m.isp_s) && m.isp_s > 0 && g.id !== 'propulsion') {
+                  subBits.push('Isp ' + fmt(m.isp_s, 0) + 's');
+                }
+                sub = subBits.join(' · ') || ((getLang() === 'en' ? m.name_vi : m.name_en) || pick(m, 'name'));
+              }
 
-              /* Ảnh thật 128x128 webp nếu có, kèm SVG fallback. onerror sẽ
-                 ẩn ảnh và lộ SVG qua listener capture ở root.
-                 KHÔNG dùng loading="lazy" ở đây. Đo thật: cả 9 ảnh nằm
-                 trong khung cuộn có chiều cao giới hạn, trình duyệt coi
-                 chúng là ngoài khung nhìn nên không tải, naturalWidth
-                 đứng ở 0 và người chơi chỉ thấy icon SVG dự phòng. Đổi
-                 sang eager thì 9/9 tải đúng 128x128. Ảnh chỉ 2 tới 6 KB
-                 nên tải hết ngay không tốn kém gì. */
-              const artId = m.isVehicle ? 'launcher_' + m.id : m.id;
-              const artUrl = BASE + 'assets/art/parts/' + artId + '.webp';
+              const artId = artIdFor(g.id, m);
+              const artUrl = partArtUrl(artId);
               const artHtml = `
-                <img class="cml3-opt-img" src="${artUrl}" alt="" decoding="async"
-                     data-part-art="${artId}">
+                <img class="cml3-opt-img" src="${artUrl}" alt="" width="384" height="384"
+                     loading="lazy" decoding="async" data-part-art="${artId}">
                 <span class="cml3-ico-fallback">${svgIcon(m.isVehicle ? 'launcher' : m.id)}</span>`;
 
-              /* Chip công suất: chỉ hiện cho module có power_w khác 0.
-                 Dương = phát điện (pin mặt trời), âm = tiêu thụ. */
-              const powerChip = (!m.isVehicle && Number.isFinite(m.power_w) && m.power_w !== 0)
-                ? `<span class="cml3-stat" data-kind="${m.power_w > 0 ? 'power-pos' : 'power-neg'}">
-                     <i class="cml3-stat-k">${T('cardPower')}</i>
-                     <span class="cml3-stat-val">${m.power_w > 0 ? '+' : ''}${fmt(m.power_w, 0)} W</span>
-                   </span>`
-                : '';
+              /* Tối đa 2 con số cốt lõi trên thẻ để gọn và đọc lướt nhanh. */
+              let primaryStatHtml = '';
+              if (m.isVehicle) {
+                primaryStatHtml = `<span class="cml3-stat"><i class="cml3-stat-k">${T('cardLift')}</i><span class="cml3-stat-val">${escapeHtml(fmt(m.capacity_leo_kg, 0))}</span> <span class="cml3-stat-unit">${T('unitKg')}</span></span>`;
+              } else if (g.id === 'propulsion' && Number.isFinite(m.isp_s)) {
+                primaryStatHtml = `<span class="cml3-stat"><i class="cml3-stat-k">${T('cardIsp')}</i><span class="cml3-stat-val">${fmt(m.isp_s, 0)} s</span></span>`;
+              } else if (g.id === 'power' && Number.isFinite(m.power_w) && m.power_w !== 0) {
+                primaryStatHtml = `<span class="cml3-stat" data-kind="${m.power_w > 0 ? 'power-pos' : 'power-neg'}"><i class="cml3-stat-k">${T('cardPower')}</i><span class="cml3-stat-val">${m.power_w > 0 ? '+' : ''}${fmt(m.power_w, 0)} W</span></span>`;
+              } else {
+                primaryStatHtml = `<span class="cml3-stat"><i class="cml3-stat-k">${T('cardMass')}</i><span class="cml3-stat-val">${escapeHtml(fmt(m.mass_kg, 0))}</span> <span class="cml3-stat-unit">${T('unitKg')}</span></span>`;
+              }
+              const costStatHtml = `<span class="cml3-stat"><i class="cml3-stat-k">${T('cardCost')}</i><span class="cml3-stat-val">${fmt(m.cost_musd, 1)}</span> <span class="cml3-stat-unit">${T('unitMusd')}</span></span>`;
 
               card.innerHTML = `
                 <span class="cml3-opt-art">${artHtml}</span>
                 <span class="cml3-opt-main">
-                  <span class="cml3-opt-name">${escapeHtml(name)}</span>
+                  <span class="cml3-opt-top">
+                    <span class="cml3-opt-name">${escapeHtml(name)}</span>
+                    <span class="cml3-opt-badge mono" hidden></span>
+                  </span>
                   <span class="cml3-opt-nasa mono">${escapeHtml(sub)}</span>
                   <span class="cml3-opt-stats">
-                    <span class="cml3-stat"><i class="cml3-stat-k">${T('cardMass')}</i><span class="cml3-stat-val">${escapeHtml(massTxt)}</span> <span class="cml3-stat-unit">${T('unitKg')}</span></span>
-                    <span class="cml3-stat"><i class="cml3-stat-k">${T('cardCost')}</i><span class="cml3-stat-val">${fmt(m.cost_musd, 1)}</span> <span class="cml3-stat-unit">${T('unitMusd')}</span></span>
-                    ${powerChip}
+                    ${primaryStatHtml}
+                    ${costStatHtml}
+                    <span class="cml3-delta mono" hidden></span>
                   </span>
-                  <span class="cml3-opt-trade">${escapeHtml(trade)}</span>
                 </span>
               `;
               list.appendChild(card);
@@ -776,6 +1091,25 @@ export function mountCml3(opts = {}) {
         <p class="cml3-gauge-note"></p>`;
       wrap.appendChild(box);
     });
+
+    const bWrap = q('.cml3-budget-wrap');
+    if (bWrap) {
+      bWrap.innerHTML = `
+        <div class="cml3-gauge" data-gauge="budget" data-status="ok">
+          <div class="cml3-gauge-top">
+            <span class="cml3-gauge-lbl">
+              <b class="cml3-gauge-name">${T('gaugeBudget')}</b>
+              <i class="cml3-gauge-nasa mono">${T('gaugeBudgetNasa')}</i>
+            </span>
+            <span class="cml3-gauge-state mono">${T('statusOk')}</span>
+          </div>
+          <div class="cml3-gauge-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span class="cml3-gauge-fill"></span>
+            <span class="cml3-gauge-cap" style="left:96%"></span>
+          </div>
+          <p class="cml3-gauge-note"></p>
+        </div>`;
+    }
   }
 
   /* Đọc state một lần, cập nhật cả bốn thanh, không dựng lại DOM. */
@@ -814,35 +1148,93 @@ export function mountCml3(opts = {}) {
       box.classList.toggle('is-flash', isPowerSolar && status !== 'fail');
     });
 
+    updateBudgetGauge(st);
     updateReadouts(st);
     updateManifest(st);
+  }
+
+  function updateBudgetGauge(st) {
+    const box = q('.cml3-budget-wrap [data-gauge="budget"]');
+    if (!box) return;
+    const totals = st.totals || {};
+    const bg = (st.gauges && st.gauges.budget) || null;
+    const cost = Number.isFinite(totals.costMusd) ? totals.costMusd : 0;
+    const cap = Number.isFinite(totals.budgetMusd) ? totals.budgetMusd : 3120;
+    const rem = Number.isFinite(totals.budgetRemainingMusd) ? totals.budgetRemainingMusd : (cap - cost);
+    const remPct = Number.isFinite(totals.budgetRemainingPct) ? totals.budgetRemainingPct : (cap > 0 ? (rem / cap) * 100 : 0);
+    const pct = bg ? Math.max(0, Math.min(140, Number(bg.pct) || 0)) : (cap > 0 ? Math.min(140, (cost / cap) * 100) : 0);
+    const status = bg && bg.status ? bg.status : (rem < 0 ? 'fail' : remPct < 4 ? 'warn' : 'ok');
+
+    box.dataset.status = status;
+    box.querySelector('.cml3-gauge-fill').style.width = Math.min(100, pct) + '%';
+    box.querySelector('.cml3-gauge-track').setAttribute('aria-valuenow', String(Math.round(pct)));
+    box.querySelector('.cml3-gauge-state').textContent = T(status === 'fail' ? 'statusFail' : status === 'warn' ? 'statusWarn' : 'statusOk');
+    box.querySelector('.cml3-gauge-note').textContent = rem >= 0
+      ? T('gaugeNoteBudgetOk', { v: fmt(cost, 0), l: fmt(cap, 0), rem: fmt(rem, 0), pct: fmt(remPct, 1) })
+      : T('gaugeNoteBudgetOver', { v: fmt(cost, 0), l: fmt(cap, 0), over: fmt(-rem, 0) });
   }
 
   function updateReadouts(st) {
     const totals = st.totals || {};
     const massEl = q('[data-read="mass"]');
     const costEl = q('[data-read="cost"]');
+    const budgetEl = q('[data-read="budget"]');
+    const cost = Number.isFinite(totals.costMusd) ? totals.costMusd : 0;
+    const cap = Number.isFinite(totals.budgetMusd) ? totals.budgetMusd : 0;
+    const rem = Number.isFinite(totals.budgetRemainingMusd) ? totals.budgetRemainingMusd : (cap - cost);
+    const status = (st.gauges && st.gauges.budget && st.gauges.budget.status) || (rem < 0 ? 'fail' : 'ok');
+
     if (massEl) massEl.textContent = fmt(totals.massKg || 0, 0) + ' kg';
-    if (costEl) costEl.textContent = fmt(totals.costMusd || 0, 0) + ' ' + T('unitMusd');
+    if (costEl) {
+      costEl.textContent = cap > 0
+        ? fmt(cost, 0) + ' / ' + fmt(cap, 0) + ' ' + T('unitMusd')
+        : fmt(cost, 0) + ' ' + T('unitMusd');
+    }
+    if (budgetEl) {
+      budgetEl.textContent = rem >= 0
+        ? T('budgetLeftShort', { rem: fmt(rem, 0) })
+        : T('budgetOverShort', { over: fmt(-rem, 0) });
+      budgetEl.style.color = status === 'fail' ? 'var(--fail)' : status === 'warn' ? 'var(--warn)' : 'var(--ok)';
+    }
   }
 
   function updateManifest(st) {
     const ul = q('.cml3-manifest');
     if (!ul) return;
     const sel = st.selection || {};
+    const tankCount = (sel.counts && sel.counts.propellant) || 1;
     const items = [
-      { k: 'launcher', txt: vehicleLabel(sel.launcher) },
-      { k: 'power', txt: moduleLabel(sel.power) },
-      { k: 'comms', txt: moduleLabel(sel.comms) },
-      { k: 'edl', txt: moduleLabel(sel.edl) },
+      { k: 'launcher', slot: T('slotLauncher'), id: sel.launcher, txt: vehicleLabel(sel.launcher) },
+      { k: 'propulsion', slot: T('slotPropulsion'), id: sel.propulsion, txt: moduleLabel(sel.propulsion) },
+      { k: 'propellant', slot: T('slotPropellant'), id: sel.propellant, count: tankCount, txt: moduleLabel(sel.propellant) },
+      { k: 'power', slot: T('slotPower'), id: sel.power, txt: moduleLabel(sel.power) },
+      { k: 'comms', slot: T('slotComms'), id: sel.comms, txt: moduleLabel(sel.comms) },
+      { k: 'edl', slot: T('slotEdl'), id: sel.edl, txt: moduleLabel(sel.edl) },
     ];
+    if (sel.shielding) {
+      items.push({ k: 'shielding', slot: T('slotShielding'), id: sel.shielding, txt: moduleLabel(sel.shielding) });
+    }
 
     ul.innerHTML = items
       .map((it) => {
-        const on = Boolean(it.txt);
-        return `<li class="cml3-man ${on ? 'is-on' : ''}" data-man="${it.k}">
-          <span class="cml3-man-dot" aria-hidden="true"></span>
-          <span class="cml3-man-txt">${escapeHtml(it.txt || T('fitNo'))}</span>
+        const on = Boolean(it.id && it.txt);
+        const artId = on ? artIdFor(it.k, it.id) : null;
+        const thumbHtml = on
+          ? `<span class="cml3-man-thumb">
+               <img class="cml3-man-img" src="${partArtUrl(artId)}" alt="" width="384" height="384" loading="lazy" decoding="async">
+               <span class="cml3-man-fb" aria-hidden="true">${svgIcon(it.k === 'launcher' ? 'launcher' : it.id, 'cml3-man-svg')}</span>
+               ${it.count && it.count > 1 ? `<span class="cml3-man-cnt mono">×${it.count}</span>` : ''}
+             </span>`
+          : `<span class="cml3-man-thumb is-empty" aria-hidden="true">${svgIcon(it.k === 'launcher' ? 'launcher' : (GROUP_DEFAULT_ART[it.k] || 'launcher'), 'cml3-man-svg')}</span>`;
+        const displayTxt = it.count && it.count > 1 && it.txt
+          ? `${it.count}× ${it.txt}`
+          : (it.txt || T('fitNo'));
+        return `<li class="cml3-man ${on ? 'is-on' : 'is-empty'}" data-man="${it.k}" title="${escapeHtml(displayTxt)}">
+          ${thumbHtml}
+          <span class="cml3-man-meta">
+            <span class="cml3-man-slot mono">${escapeHtml(it.slot)}</span>
+            <span class="cml3-man-txt">${escapeHtml(displayTxt)}</span>
+          </span>
         </li>`;
       })
       .join('');
@@ -854,7 +1246,7 @@ export function mountCml3(opts = {}) {
   function moduleLabel(id) {
     if (!id) return '';
     const all = []
-      .concat(partsByGroup.power, partsByGroup.comms, partsByGroup.edl);
+      .concat(partsByGroup.propulsion, partsByGroup.propellant, partsByGroup.power, partsByGroup.comms, partsByGroup.edl, partsByGroup.shielding);
     const m = all.find((x) => x.id === id);
     return m ? pick(m, 'name') : id;
   }
@@ -901,16 +1293,162 @@ export function mountCml3(opts = {}) {
     const edlEl = q('.cml3-part[data-part="edl"]');
         if (edlEl) setFitted(edlEl, Boolean(sel.edl), animate);
 
-        /* thẻ đang lắp */
-        qa('.cml3-opt').forEach((c) => {
-          const on = sel[c.dataset.group] === c.dataset.part;
-          c.classList.toggle('is-picked', on);
-          c.setAttribute('aria-checked', on ? 'true' : 'false');
-        });
+        /* thẻ đang lắp + trạng thái ngân sách / quá tải */
+        syncCardStates();
 
         /* callout: sáng đèn khi nhóm tương ứng đã lắp */
         syncCallouts();
       }
+
+  function currentItemForGroup(group, sel) {
+    const list = partsByGroup[group] || [];
+    const chosenId = sel[group];
+    if (!chosenId) return null;
+    if (group === 'propellant') {
+      const cnt = (sel.counts && sel.counts.propellant) || 1;
+      return list.find((x) => x.id === chosenId && Number(x.count) === cnt) || list.find((x) => x.id === chosenId) || null;
+    }
+    return list.find((x) => x.id === chosenId) || null;
+  }
+
+  function formatDeltaBits(group, item, curItem) {
+    if (!item) return null;
+    const itemCost = Number(item.cost_musd) || 0;
+    const curCost = curItem ? (Number(curItem.cost_musd) || 0) : 0;
+    const dCost = Math.round((itemCost - curCost) * 10) / 10;
+    const costDigits = Number.isInteger(dCost) ? 0 : 1;
+    const costStr = (dCost > 0 ? '+' : dCost < 0 ? '-' : '') + fmt(Math.abs(dCost), costDigits) + ' M';
+    const costTone = dCost < 0 ? 'save' : dCost > 0 ? 'up' : 'flat';
+
+    if (item.isVehicle || group === 'launcher') {
+      const itemCap = Number(item.capacity_leo_kg) || 0;
+      const curCap = curItem ? (Number(curItem.capacity_leo_kg) || 0) : 0;
+      const dCap = Math.round(itemCap - curCap);
+      const capStr = T('deltaLift') + ' ' + (dCap > 0 ? '+' : dCap < 0 ? '-' : '') + fmt(Math.abs(dCap), 0) + ' kg';
+      const capTone = dCap > 0 ? 'save' : dCap < 0 ? 'up' : 'flat';
+      return { firstStr: capStr, firstTone: capTone, costStr, costTone };
+    }
+
+    const itemMass = Number(item.mass_kg) || 0;
+    const curMass = curItem ? (Number(curItem.mass_kg) || 0) : 0;
+    const dMass = Math.round(itemMass - curMass);
+    const massStr = (dMass > 0 ? '+' : dMass < 0 ? '-' : '') + fmt(Math.abs(dMass), 0) + ' kg';
+    const massTone = dMass < 0 ? 'save' : dMass > 0 ? 'up' : 'flat';
+    return { firstStr: massStr, firstTone: massTone, costStr, costTone };
+  }
+
+  function renderDeltaHtml(bits) {
+    if (!bits) return '';
+    return `<span class="cml3-delta-bit" data-tone="${bits.firstTone}">${escapeHtml(bits.firstStr)}</span>`
+      + `<span class="cml3-delta-sep" aria-hidden="true">·</span>`
+      + `<span class="cml3-delta-bit" data-tone="${bits.costTone}">${escapeHtml(bits.costStr)}</span>`;
+  }
+
+  function isPresetActive(preset, sel) {
+    const tankCount = (sel.counts && sel.counts.propellant) || 1;
+    return preset.patches.every((p) => {
+      if (p.part === null) return !sel[p.group];
+      if (sel[p.group] !== p.part) return false;
+      if (p.group === 'propellant' && Number.isFinite(p.count)) return tankCount === p.count;
+      return true;
+    });
+  }
+
+  function syncCardStates() {
+    let st = null;
+    try { st = engine.getState(); } catch (err) { st = null; }
+    const sel = (st && st.selection) || {};
+    const totals = (st && st.totals) || {};
+    const costMusd = Number.isFinite(totals.costMusd) ? totals.costMusd : 0;
+    const budgetMusd = Number.isFinite(totals.budgetMusd) ? totals.budgetMusd : 0;
+    const massKg = Number.isFinite(totals.massKg) ? totals.massKg : 0;
+    const launcherCap = Number.isFinite(totals.launcherCapacityKg) ? totals.launcherCapacityKg : 0;
+    const tankCount = (sel.counts && sel.counts.propellant) || 1;
+
+    qa('.cml3-preset').forEach((btn) => {
+      const p = PRESETS.find((x) => x.id === btn.dataset.preset);
+      const active = p ? isPresetActive(p, sel) : false;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    /* Cập nhật icon nhỏ trên tiêu đề nhóm & chấm trạng thái trên tab */
+    GROUPS.forEach((g) => {
+      const fitted = Boolean(sel[g.id]);
+      const tabBtn = q('.cml3-tab[data-tab="' + g.id + '"]');
+      if (tabBtn) tabBtn.classList.toggle('is-fitted', fitted);
+      const icoWrap = q('.cml3-group-ico[data-group-ico="' + g.id + '"]');
+      if (!icoWrap) return;
+      const artId = fitted ? artIdFor(g.id, sel[g.id]) : (GROUP_DEFAULT_ART[g.id] || 'launcher_falcon_heavy');
+      const img = icoWrap.querySelector('.cml3-group-img');
+      if (img && img.dataset.artId !== artId) {
+        img.dataset.artId = artId;
+        icoWrap.classList.remove('no-art');
+        img.src = partArtUrl(artId);
+      }
+    });
+
+    qa('.cml3-opt').forEach((c) => {
+      const g = c.dataset.group;
+      const partId = c.dataset.part;
+      let on = sel[g] === partId;
+      if (on && g === 'propellant' && c.dataset.count) {
+        on = Number(c.dataset.count) === tankCount;
+      }
+      c.classList.toggle('is-picked', on);
+      c.setAttribute('aria-checked', on ? 'true' : 'false');
+
+      const list = partsByGroup[g] || [];
+      const item = g === 'propellant' && c.dataset.count
+        ? list.find((x) => x.id === partId && Number(x.count) === Number(c.dataset.count))
+        : list.find((x) => x.id === partId);
+
+      let overBudget = false;
+      let overMass = false;
+      if (item) {
+        const curItem = currentItemForGroup(g, sel);
+        const curCost = curItem ? (Number(curItem.cost_musd) || 0) : 0;
+        const curMass = curItem ? (Number(curItem.mass_kg) || 0) : 0;
+        const itemCost = Number(item.cost_musd) || 0;
+        const itemMass = Number(item.mass_kg) || 0;
+
+        const projCost = on ? costMusd : (costMusd - curCost + itemCost);
+        overBudget = budgetMusd > 0 && projCost > budgetMusd;
+
+        if (item.isVehicle) {
+          const cap = Number(item.capacity_leo_kg) || 0;
+          overMass = cap > 0 && massKg > cap;
+        } else if (launcherCap > 0) {
+          const projMass = on ? massKg : (massKg - curMass + itemMass);
+          overMass = projMass > launcherCap;
+        }
+      }
+
+      const invalid = overBudget || overMass;
+      c.classList.toggle('is-invalid', invalid);
+      c.classList.toggle('is-over-budget', overBudget);
+      c.classList.toggle('is-over-mass', !overBudget && overMass);
+
+      const badge = c.querySelector('.cml3-opt-badge');
+      if (badge) {
+        badge.hidden = !invalid;
+        badge.textContent = overBudget ? T('badgeOverBudget') : overMass ? T('badgeOverMass') : '';
+      }
+
+      const deltaEl = c.querySelector('.cml3-delta');
+      if (deltaEl) {
+        if (on || !item) {
+          deltaEl.hidden = true;
+          deltaEl.innerHTML = '';
+        } else {
+          const curItem = currentItemForGroup(g, sel);
+          const bits = formatDeltaBits(g, item, curItem);
+          deltaEl.innerHTML = renderDeltaHtml(bits);
+          deltaEl.hidden = false;
+        }
+      }
+    });
+  }
 
   function setFitted(el, on, animate) {
     const was = el.classList.contains('is-fitted');
@@ -925,17 +1463,35 @@ export function mountCml3(opts = {}) {
 
   /* ---------- chọn linh kiện ---------- */
 
-  function choose(group, part) {
+  function choose(group, part, count) {
     if (destroyed) return;
+    const gDef = GROUPS.find((x) => x.id === group);
+    const sel = current();
+    const nextPart = gDef && gDef.toggleable && sel[group] === part ? null : part;
     try {
-      engine.updateSelection({ group, part });
+      const patch = { group, part: nextPart };
+      if (Number.isFinite(count) && nextPart !== null) patch.count = count;
+      engine.updateSelection(patch);
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('[cml3] updateSelection lỗi', err);
     }
+    let postSt = null;
+    try { postSt = engine.getState(); } catch (err) { postSt = null; }
+    const postTotals = (postSt && postSt.totals) || {};
+    const warnNow = nextPart !== null && (
+      (postTotals.budgetRemainingMusd !== undefined && postTotals.budgetRemainingMusd < 0)
+      || (postTotals.launcherCapacityKg > 0 && postTotals.massKg > postTotals.launcherCapacityKg)
+    );
+    if (warnNow) sfxWarn();
+    else sfxToggle(nextPart !== null);
+
+    const stageDelta = q('[data-stage-delta]');
+    if (stageDelta) { stageDelta.hidden = true; stageDelta.innerHTML = ''; }
+
     syncShip(true);
     updateGauges();
-    showGroupWarn(group, part);
+    showGroupWarn(group, nextPart);
   }
 
   function showGroupWarn(group, part) {
@@ -968,7 +1524,8 @@ export function mountCml3(opts = {}) {
     if (!g) return;
     const sel = current();
     const chosenId = sel[groupId];
-    const part = (partsByGroup[groupId] || []).find((x) => x.id === chosenId);
+    const list = partsByGroup[groupId] || [];
+    const part = list.find((x) => x.id === chosenId) || list[0] || null;
 
     q('.cml3-modal-title').textContent = T(g.labelKey) + ' · ' + T('infoTradeoff');
 
@@ -982,23 +1539,77 @@ export function mountCml3(opts = {}) {
         ? pick(DATA.reference_launchers, 'source') ||
           (DATA.reference_launchers && DATA.reference_launchers.source) || ''
         : part.source || '';
+      const otherItems = list.filter((x) => !x.isVehicle && x.id !== part.id && pick(x, 'tradeoff'));
+      const moreHtml = otherItems.length
+        ? `<div class="cml3-modal-more">
+             ${otherItems.map((o) => `<p class="cml3-modal-trade"><strong>${escapeHtml(pick(o, 'name'))}:</strong> ${escapeHtml(pick(o, 'tradeoff'))}</p>`).join('')}
+           </div>`
+        : '';
       q('.cml3-modal-body').innerHTML =
         `<p class="cml3-modal-lead">${escapeHtml(part.isVehicle ? part.name_vi : pick(part, 'name'))}</p>
          <p class="cml3-modal-label mono">${escapeHtml(T('infoTradeoff'))}</p>
          <p class="cml3-modal-trade">${escapeHtml(tradeoff)}</p>
+         ${moreHtml}
          ${src ? `<p class="cml3-modal-src"><span class="mono">${escapeHtml(T('infoSource'))}:</span> ${escapeHtml(src)}</p>` : ''}`;
     }
 
     q('.cml3-modal').hidden = false;
+    sfxModal(true);
     q('.cml3-modal-ok').focus();
+  }
+
+  /* ---------- xem trước chênh lệch khi rê chuột / lấy tiêu điểm ---------- */
+
+  function showOptPreview(card) {
+    const stageDelta = q('[data-stage-delta]');
+    if (!stageDelta) return;
+    if (!card || card.classList.contains('is-picked')) {
+      stageDelta.hidden = true;
+      stageDelta.innerHTML = '';
+      return;
+    }
+    const deltaEl = card.querySelector('.cml3-delta');
+    if (!deltaEl || deltaEl.hidden || !deltaEl.innerHTML) {
+      stageDelta.hidden = true;
+      stageDelta.innerHTML = '';
+      return;
+    }
+    const nameEl = card.querySelector('.cml3-opt-name');
+    const nameTxt = nameEl ? nameEl.textContent : '';
+    stageDelta.innerHTML =
+      `<span class="cml3-stage-delta-k">${escapeHtml(nameTxt || T('deltaPreview'))}:</span> ` + deltaEl.innerHTML;
+    stageDelta.hidden = false;
+  }
+
+  function clearOptPreview() {
+    const stageDelta = q('[data-stage-delta]');
+    if (!stageDelta) return;
+    stageDelta.hidden = true;
+    stageDelta.innerHTML = '';
   }
 
   /* ---------- sự kiện ---------- */
 
   function onPartClick(ev) {
+    const presetBtn = ev.target.closest('.cml3-preset[data-preset]');
+    if (presetBtn && presetBtn.dataset.preset) {
+      applyPreset(presetBtn.dataset.preset);
+      return;
+    }
+    const tabBtn = ev.target.closest('.cml3-tab');
+    if (tabBtn && tabBtn.dataset.tab) {
+      setActiveTab(tabBtn.dataset.tab, true);
+      return;
+    }
+    const manSlot = ev.target.closest('.cml3-man[data-man]');
+    if (manSlot && manSlot.dataset.man) {
+      setActiveTab(manSlot.dataset.man, true);
+      return;
+    }
     const btn = ev.target.closest('.cml3-opt');
     if (!btn) return;
-    choose(btn.dataset.group, btn.dataset.part);
+    const cnt = btn.dataset.count ? Number(btn.dataset.count) : undefined;
+    choose(btn.dataset.group, btn.dataset.part, cnt);
   }
 
   function onInfoClick(ev) {
@@ -1009,7 +1620,10 @@ export function mountCml3(opts = {}) {
   }
 
   function onClose(ev) {
-    if (ev.target.closest('[data-close]')) q('.cml3-modal').hidden = true;
+    if (ev.target.closest('[data-close]')) {
+      q('.cml3-modal').hidden = true;
+      sfxModal(false);
+    }
   }
 
   function onKey(ev) {
@@ -1045,16 +1659,26 @@ export function mountCml3(opts = {}) {
        thêm class .is-art-ready để CSS ẩn SVG và hiện ảnh. Khi ảnh lỗi,
        thêm class .no-art để CSS ẩn ảnh và giữ SVG. */
     root.addEventListener('load', (ev) => {
-      if (ev.target && ev.target.classList && ev.target.classList.contains('cml3-opt-img')) {
-        const art = ev.target.closest('.cml3-opt-art');
+      const target = ev.target;
+      if (!target || !target.classList) return;
+      if (target.classList.contains('cml3-opt-img')) {
+        const art = target.closest('.cml3-opt-art');
         if (art) art.classList.add('is-art-ready');
       }
     }, true);
 
     root.addEventListener('error', (ev) => {
-      if (ev.target && ev.target.classList && ev.target.classList.contains('cml3-opt-img')) {
-        const art = ev.target.closest('.cml3-opt-art');
+      const target = ev.target;
+      if (!target || !target.classList) return;
+      if (target.classList.contains('cml3-opt-img')) {
+        const art = target.closest('.cml3-opt-art');
         if (art) art.classList.add('no-art');
+      } else if (target.classList.contains('cml3-group-img')) {
+        const ico = target.closest('.cml3-group-ico');
+        if (ico) ico.classList.add('no-art');
+      } else if (target.classList.contains('cml3-man-img')) {
+        const thumb = target.closest('.cml3-man-thumb');
+        if (thumb) thumb.classList.add('no-art');
       }
     }, true);
 
@@ -1093,6 +1717,32 @@ export function mountCml3(opts = {}) {
       });
     }
 
+    root.addEventListener('pointerover', (ev) => {
+      if (ev.pointerType && ev.pointerType !== 'mouse') return;
+      const card = ev.target.closest && ev.target.closest('.cml3-opt');
+      if (card) {
+        if (!card.contains(ev.relatedTarget)) {
+          sfxHover();
+          showOptPreview(card);
+        }
+        return;
+      }
+      const interactive = ev.target.closest && ev.target.closest('.cml3-preset, .cml3-tab, .cml3-man');
+      if (interactive && !interactive.contains(ev.relatedTarget)) sfxHover();
+    });
+    root.addEventListener('pointerout', (ev) => {
+      const card = ev.target.closest && ev.target.closest('.cml3-opt');
+      if (card && !card.contains(ev.relatedTarget)) clearOptPreview();
+    });
+    root.addEventListener('focusin', (ev) => {
+      const card = ev.target.closest && ev.target.closest('.cml3-opt');
+      if (card) showOptPreview(card);
+    });
+    root.addEventListener('focusout', (ev) => {
+      const card = ev.target.closest && ev.target.closest('.cml3-opt');
+      if (card && !card.contains(ev.relatedTarget)) clearOptPreview();
+    });
+
     root.addEventListener('click', onPartClick);
     root.addEventListener('click', onInfoClick);
     root.addEventListener('click', onClose);
@@ -1100,11 +1750,15 @@ export function mountCml3(opts = {}) {
   /* Esc phải đóng modal kể cả khi tiêu điểm đã rời khỏi root (ví dụ người
      chơi vừa bấm ra ngoài rồi bấm Esc). Lắng nghe trên document cho phím
      Escape riêng; onKey trên root vẫn giữ cho mũi tên trong nhóm thẻ. */
-  document.addEventListener('keydown', (ev) => {
+  const onDocEsc = (ev) => {
     if (ev.key !== 'Escape') return;
     const m = q('.cml3-modal');
-    if (m && !m.hidden) m.hidden = true;
-  });
+    if (m && !m.hidden) {
+      m.hidden = true;
+      sfxModal(false);
+    }
+  };
+  document.addEventListener('keydown', onDocEsc);
   q('.cml3-next').addEventListener('click', goNext);
 
   /* ---------- chữ ---------- */
@@ -1181,6 +1835,7 @@ export function mountCml3(opts = {}) {
     destroy() {
       destroyed = true;
       timers.forEach(clearTimeout);
+      document.removeEventListener('keydown', onDocEsc);
       if (unsubState) unsubState();
       if (unsubLang) unsubLang();
       root.remove();

@@ -3,7 +3,7 @@
    Trung tâm Điều khiển Sứ mệnh, Giai đoạn 2.
 
    Toàn bộ màu, cỡ chữ, khoảng cách, thời lượng chuyển động đọc từ
-   ../src/css/tokens.css. File này không tự định nghĩa bảng màu riêng,
+   ../css/tokens.css. File này không tự định nghĩa bảng màu riêng,
    chỉ khai báo biến cục bộ suy ra từ biến gốc bằng color-mix.
    ============================================================ */
 
@@ -51,6 +51,30 @@
 .p2-root,
 .p2-root * {
   box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.p2-root::-webkit-scrollbar,
+.p2-root *::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.p2-root::-webkit-scrollbar-track,
+.p2-root *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.p2-root::-webkit-scrollbar-thumb,
+.p2-root *::-webkit-scrollbar-thumb {
+  border-radius: var(--p2-r);
+  background: color-mix(in srgb, var(--line-strong) 72%, transparent);
+}
+
+.p2-root::-webkit-scrollbar-thumb:hover,
+.p2-root *::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--line-strong) 92%, transparent);
 }
 
 .p2-root {
@@ -62,7 +86,7 @@
      bị kéo lên gần ba trăm, ăn mất một phần ba màn hình và ép sân khấu
      xuống còn khoảng năm trăm. Đo lại ở 1440x900 sau khi sửa: 56px trên,
      sân khấu khoảng 660px, thanh thao tác khoảng 185px. */
-  grid-template-rows: var(--p2-top-h) minmax(0, 1fr) max-content;
+  grid-template-rows: auto minmax(0, 1fr) max-content;
   width: 100vw;
   height: 100vh;
   height: 100dvh;
@@ -110,25 +134,26 @@
 .p2-top {
   position: relative;
   z-index: 3;
-  display: grid;
-  /* Bốn cột: nhận diện, cụm chỉ số co giãn, bốn chấm bước, nút công cụ.
-     Trước đây để ba cột nên cụm bước rơi xuống hàng ngầm và đẩy thanh
-     cao hơn 56px. */
-  /* Cột 2 là cụm chỉ số, cột 3 là cụm bước. Trước đây cột 2 để
-     minmax(0, 1fr) còn cột 3 để auto, nên cụm bước (nội dung dài)
-     chiếm hết chỗ và cụm chỉ số bị bóp còn 282px ở màn 1366. Nay
-     đảo lại: chỉ số lấy đúng phần nó cần, cụm bước co lại và tự
-     ẩn chữ khi hết chỗ. Số liệu quan trọng hơn tên bước vì các
-     bước đã có số thứ tự trên chấm tròn. */
-  grid-template-columns: auto minmax(0, max-content) max-content auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: clamp(8px, 1.2vw, 20px);
-  height: var(--p2-top-h);
-  padding: 0 var(--p2-pad-x);
+  justify-content: space-between;
+  gap: 6px clamp(8px, 1.2vw, 18px);
+  min-height: var(--p2-top-h);
+  height: auto;
+  padding: 6px var(--p2-pad-x);
   border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, var(--p2-glass-strong), var(--p2-glass));
-  backdrop-filter: blur(10px) saturate(1.15);
-  -webkit-backdrop-filter: blur(10px) saturate(1.15);
+  background:
+    repeating-linear-gradient(180deg,
+      rgba(255, 255, 255, .022) 0 1px,
+      transparent 1px 3px),
+    linear-gradient(180deg, var(--p2-glass-strong), var(--p2-glass));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    inset 0 -1px 0 color-mix(in srgb, var(--bg-void) 55%, transparent),
+    0 6px 22px color-mix(in srgb, var(--bg-void) 52%, transparent);
+  backdrop-filter: blur(12px) saturate(1.18);
+  -webkit-backdrop-filter: blur(12px) saturate(1.18);
 }
 
 /* vạch nhấn mảnh dưới thanh trên, kiểu bảng điều khiển */
@@ -208,29 +233,29 @@
 
 .p2-statusbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: clamp(6px, 1.1vw, 16px);
+  flex: 1 1 auto;
+  gap: 6px clamp(6px, 1vw, 14px);
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .p2-stat {
   display: flex;
   align-items: center;
   gap: var(--st-gap-xs);
-  /* Cho ô co tới mức vừa đủ chứ không về 0: min-width là bề rộng
-     tối thiểu để nhãn còn đọc được, phần co dãn do khung cha lo. */
-  min-width: max-content;
+  min-width: 0;
+  max-width: 100%;
   flex: 0 1 auto;
   padding: 3px 9px;
   border: 1px solid var(--p2-line-soft);
   border-radius: var(--p2-r);
   background: color-mix(in srgb, var(--bg-inset) 62%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   white-space: nowrap;
-  /* Cắt phần tràn. Không có dòng này thì khi thanh trên hết chỗ, chữ
-     của ô này tràn ra ngoài hộp và in đè lên ô bên cạnh. */
-  overflow: hidden;
+  overflow: visible;
 }
 
 .p2-stat-icon {
@@ -331,21 +356,23 @@
   align-items: center;
   gap: clamp(4px, .7vw, 10px);
   min-width: 0;
-  padding: 4px 4px 4px 2px;
+  padding: 4px 4px 7px 2px;
   /* Chan tuyet doi viec dai buoc tran ra ngoai roi ve len nut CAI DAT o
      goc phai. Neu noi dung dai hon o, no bi cat gon thay vi de len nhau. */
   overflow: hidden;
 }
 
 .p2-step {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  padding: 5px 9px;
-  border: 1px solid transparent;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
   border-radius: 999px;
-  background: transparent;
+  background: color-mix(in srgb, var(--bg-inset) 42%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
   font: inherit;
   /* Bước chưa tới dùng --tx-soft thay vì --tx-dim: thanh trên dùng
      backdrop-filter nên ảnh nền lọt qua làm --tx-dim tụt dưới 4.5:1. */
@@ -354,7 +381,8 @@
   transition:
     border-color var(--p2-dur) var(--p2-ease),
     color var(--p2-dur) var(--p2-ease),
-    background-color var(--p2-dur) var(--p2-ease);
+    background-color var(--p2-dur) var(--p2-ease),
+    box-shadow var(--p2-dur) var(--p2-ease);
 }
 
 /* chấm số thứ tự */
@@ -389,10 +417,13 @@
 
 /* đã qua */
 .p2-step.is-done {
-  color: var(--tx-soft);
+  color: var(--tx);
+  border-color: color-mix(in srgb, var(--ok) 34%, var(--line));
+  background: color-mix(in srgb, var(--ok) 8%, var(--bg-inset));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 .p2-step.is-done .p2-step-dot {
-  border-color: color-mix(in srgb, var(--ok) 55%, transparent);
+  border-color: color-mix(in srgb, var(--ok) 60%, transparent);
   background: var(--p2-ok-wash);
   color: var(--ok);
 }
@@ -411,13 +442,35 @@
 /* đang ở bước này */
 .p2-step.is-current {
   color: var(--tx-bright);
-  border-color: color-mix(in srgb, var(--amber) 42%, transparent);
-  background: var(--p2-amber-wash);
+  border-color: color-mix(in srgb, var(--amber) 56%, transparent);
+  background: color-mix(in srgb, var(--amber) 14%, var(--bg-panel));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 14px color-mix(in srgb, var(--amber) 14%, transparent);
+}
+/* Thanh chỉ báo phát sáng dưới bước đang hoạt động */
+.p2-step.is-current::after {
+  content: '';
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: -5px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    var(--amber) 24%,
+    var(--tx-bright) 50%,
+    var(--amber) 76%,
+    transparent 100%);
+  box-shadow: 0 0 10px 1px color-mix(in srgb, var(--amber) 72%, transparent);
+  pointer-events: none;
 }
 .p2-step.is-current .p2-step-dot {
   border-color: var(--amber);
   background: var(--amber);
   color: var(--bg-void);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--amber) 24%, transparent);
 }
 
 /* vạch nối giữa các bước */
@@ -425,7 +478,12 @@
   flex: 0 0 auto;
   width: clamp(6px, .9vw, 16px);
   height: 1px;
-  background: var(--line-strong);
+  border-radius: 1px;
+  background: linear-gradient(90deg,
+    var(--line-strong),
+    color-mix(in srgb, var(--cyan) 36%, var(--line)),
+    var(--line-strong));
+  opacity: .8;
 }
 
 /* ---------- nút công cụ bên phải ---------- */
@@ -555,6 +613,13 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   isolation: isolate;
+  /* Lưới kỹ thuật mảnh 24px/48px (~3% opacity) tạo chiều sâu bảng CAD/điều khiển */
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to right, rgba(79, 184, 201, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(79, 184, 201, 0.035) 1px, transparent 1px);
+  background-size: 24px 24px, 24px 24px, 48px 48px, 48px 48px;
   /* Thanh cuộn mảnh, màu chìm để không phá không khí bảng điều khiển. */
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--line-strong) 72%, transparent) transparent;
@@ -599,11 +664,13 @@
   inset: 0;
   z-index: 1;
   pointer-events: none;
-  opacity: .22;
+  opacity: .34;
   background-image:
-    linear-gradient(to right, var(--line-hair) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--line-hair) 1px, transparent 1px);
-  background-size: 72px 72px;
+    linear-gradient(to right, color-mix(in srgb, var(--line-hair) 80%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--line-hair) 80%, transparent) 1px, transparent 1px),
+    linear-gradient(to right, color-mix(in srgb, var(--cyan) 12%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--cyan) 12%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px, 24px 24px, 48px 48px, 48px 48px;
   mask-image: radial-gradient(88% 76% at 50% 46%, var(--bg-void) 24%, transparent 100%);
   -webkit-mask-image: radial-gradient(88% 76% at 50% 46%, var(--bg-void) 24%, transparent 100%);
 }
@@ -830,10 +897,33 @@
   padding: clamp(9px, 1.4vh, 16px) var(--p2-pad-x) clamp(9px, 1.6vh, 16px);
   border-top: 1px solid var(--line);
   background:
+    repeating-linear-gradient(180deg,
+      rgba(255, 255, 255, .02) 0 1px,
+      transparent 1px 3px),
     linear-gradient(180deg, var(--p2-glass) 0%, var(--p2-glass-strong) 100%);
-  backdrop-filter: blur(10px) saturate(1.1);
-  -webkit-backdrop-filter: blur(10px) saturate(1.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .07),
+    0 -8px 24px color-mix(in srgb, var(--bg-void) 48%, transparent);
+  backdrop-filter: blur(12px) saturate(1.16);
+  -webkit-backdrop-filter: blur(12px) saturate(1.16);
   overflow: hidden;
+}
+
+/* Viền sáng mảnh dọc mép trên bảng điều khiển dưới */
+.p2-actions::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: linear-gradient(90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--cyan) 50%, transparent) 28%,
+    color-mix(in srgb, var(--amber) 56%, transparent) 72%,
+    transparent 100%);
+  opacity: .6;
+  pointer-events: none;
 }
 
 /* ---------- bảng bốn thanh đo an toàn ---------- */
@@ -870,6 +960,7 @@
     linear-gradient(160deg,
       color-mix(in srgb, var(--bg-panel) 74%, transparent) 0%,
       color-mix(in srgb, var(--bg-inset) 82%, transparent) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   overflow: hidden;
 }
 
@@ -968,7 +1059,7 @@
      thích vì sao thanh có màu đó nên người chơi cần đọc được.
      Nâng lên 11,2 tới 12,8px và cho phép xuống hai dòng thay vì cắt
      bằng dấu ba chấm, vì cắt giữa '70.000 kg' thì mất nghĩa. */
-  font-size: clamp(.7rem, .68rem + .08vw, .8rem);
+  font-size: clamp(.75rem, .73rem + .06vw, .82rem);
   letter-spacing: .02em;
   line-height: 1.35;
   color: var(--tx-soft);
@@ -1043,21 +1134,15 @@
   min-width: 0;
 }
 
-/* nhãn bước ở góc phải hàng nút, không phải nút bấm */
+/* nút bước kế tiếp ở góc phải hàng nút */
 .p2-navstep {
-  font-family: var(--st-font-mono);
-  font-size: var(--st-size-label);
-  letter-spacing: var(--st-track-label);
-  text-transform: uppercase;
-  color: var(--tx-dim);
   white-space: nowrap;
-  padding-right: 2px;
 }
 
 /* nút chính: nền vàng, chữ tối, đủ 44px */
 .p2-btn-primary {
-  border-color: var(--amber);
-  background-color: var(--amber);
+  border-color: color-mix(in srgb, var(--amber) 85%, #fff 15%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--amber) 92%, #fff 12%) 0%, var(--amber) 100%);
   color: var(--bg-void);
   font-family: var(--st-font-display);
   font-size: clamp(.8rem, .72rem + .3vw, .95rem);
@@ -1065,21 +1150,56 @@
   letter-spacing: .14em;
   padding: 0 20px;
   text-transform: uppercase;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 245, 220, .35),
+    inset 0 -3px 0 rgba(110, 56, 4, .55),
+    0 6px 20px var(--amber-glow);
+  transition: filter .15s ease, transform .12s ease, box-shadow .15s ease;
+}
+
+.p2-btn-primary:not(:disabled) {
+  animation: p2-ready-aura 2.8s var(--st-ease-in-out) infinite;
 }
 
 .p2-btn-primary:hover:not(:disabled),
 .p2-btn-primary:focus-visible:not(:disabled) {
-  background-color: var(--amber);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--amber) 86%, #fff 18%) 0%, var(--amber) 100%);
   border-color: var(--tx-bright);
   color: var(--bg-void);
-  filter: brightness(1.08);
+  filter: brightness(1.06);
+  animation: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 230, .45),
+    inset 0 -3px 0 rgba(110, 56, 4, .6),
+    0 0 24px var(--amber-glow);
+}
+
+.p2-btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+  animation: none;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 210, .25), inset 0 -1px 0 rgba(110, 56, 4, .5);
+}
+
+.p2-btn-primary:disabled {
+  border-color: var(--line-strong);
+  background: color-mix(in srgb, var(--bg-inset) 68%, transparent);
+  color: var(--tx-soft);
+  box-shadow: none;
+  cursor: not-allowed;
+  filter: none;
 }
 
 /* nút phụ: viền rỗng */
 .p2-btn-ghost {
   border-color: var(--line-strong);
-  background: transparent;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--bg-raise) 82%, transparent), color-mix(in srgb, var(--bg-deep) 88%, transparent));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), inset 0 -2px 0 rgba(0, 0, 0, .38);
   color: var(--tx-soft);
+  transition: border-color .15s ease, color .15s ease, background .15s ease, transform .12s ease;
+}
+
+.p2-btn-ghost:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .p2-btn-ghost:hover:not(:disabled),
@@ -1231,7 +1351,7 @@
   background: transparent;
   color: var(--tx-soft);
   font-family: var(--st-font-mono);
-  font-size: .7rem;
+  font-size: .75rem;
   letter-spacing: .1em;
   text-transform: uppercase;
   cursor: pointer;
@@ -1263,6 +1383,23 @@
 @keyframes p2-pulse {
   0%, 100% { opacity: 1; box-shadow: 0 0 0 3px var(--amber-glow); }
   50%      { opacity: .55; box-shadow: 0 0 0 6px color-mix(in srgb, var(--amber) 0%, transparent); }
+}
+
+@keyframes p2-ready-aura {
+  0%, 100% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 245, 220, .35),
+      inset 0 -3px 0 rgba(110, 56, 4, .55),
+      0 6px 20px var(--amber-glow),
+      0 0 0 0 color-mix(in srgb, var(--amber) 42%, transparent);
+  }
+  50% {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 248, 226, .42),
+      inset 0 -3px 0 rgba(110, 56, 4, .55),
+      0 6px 24px color-mix(in srgb, var(--amber) 34%, transparent),
+      0 0 0 5px color-mix(in srgb, var(--amber) 0%, transparent);
+  }
 }
 
 @keyframes p2-sweep {
@@ -1298,7 +1435,7 @@
    a flat black block. */
 .cm4.p2-dup-hidden .cm4-col-side,
 .cm4.p2-dup-hidden .cm4-foot {
-  display: none;
+  display: none !important;
 }
 
 .cm4.p2-dup-hidden {
@@ -1314,7 +1451,8 @@
 
 html.motion-off .p2-stat.is-scanning .p2-dot,
 html.motion-off .p2-wait::after,
-html.motion-off .p2-stage-inner > .p2-step-host {
+html.motion-off .p2-stage-inner > .p2-step-host,
+html.motion-off .p2-btn-primary:not(:disabled) {
   animation: none;
 }
 
@@ -1327,7 +1465,8 @@ html.motion-off .p2-step-dot {
 @media (prefers-reduced-motion: reduce) {
   .p2-stat.is-scanning .p2-dot,
   .p2-wait::after,
-  .p2-stage-inner > .p2-step-host {
+  .p2-stage-inner > .p2-step-host,
+  .p2-btn-primary:not(:disabled) {
     animation: none;
   }
   .p2-toast,
@@ -1336,6 +1475,23 @@ html.motion-off .p2-step-dot {
   .p2-btn {
     transition: none;
   }
+}
+
+html[data-quality="low"] .p2-top,
+html[data-quality="low"] .p2-actions,
+html[data-quality="low"] .p2-wait,
+html[data-quality="low"] .p2-modal {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-quality="low"] .p2-top,
+html[data-quality="low"] .p2-actions {
+  background: var(--bg-panel);
+}
+
+html[data-quality="low"] .p2-step.is-current::after {
+  box-shadow: none;
 }
 
 /* ============================================================
@@ -1359,47 +1515,34 @@ html.motion-off .p2-step-dot {
   .p2-statusbar { gap: 6px; }
 }
 
-/* --- dưới 900px: thanh trên dồn thành hai hàng --- */
-@media (max-width: 900px) {
+/* --- dưới 960px: thanh trên xếp gọn bằng flex-wrap, không chồng --- */
+@media (max-width: 960px) {
   .p2-root {
-    /* thanh trên cao hơn vì hai hàng, các vùng còn lại chia lại */
-    --p2-top-h: 88px;
-    grid-template-rows: var(--p2-top-h) minmax(0, 1.6fr) minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) max-content;
   }
 
   .p2-top {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      'brand tools'
-      'status status';
-    row-gap: 4px;
-    align-content: center;
-    padding-top: 5px;
-    padding-bottom: 5px;
+    gap: 6px 10px;
+    padding-top: 6px;
+    padding-bottom: 6px;
   }
 
-  .p2-brand { grid-area: brand; }
-  .p2-tools { grid-area: tools; }
+  .p2-brand { order: 1; flex: 1 1 auto; }
+  .p2-tools { order: 2; flex: 0 0 auto; margin-left: auto; }
   .p2-statusbar {
-    grid-area: status;
+    order: 3;
+    flex: 1 1 100%;
     justify-content: flex-start;
     gap: 6px;
-    overflow-x: auto;
-    scrollbar-width: none;
+    overflow: visible;
   }
-  .p2-statusbar::-webkit-scrollbar { display: none; }
-
-  /* bốn chấm bước thu lại thành chấm tròn, bỏ tên bước */
   .p2-steps {
-    position: absolute;
-    right: var(--p2-pad-x);
-    bottom: -1px;
-    transform: translateY(50%);
-    padding: 3px 6px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--bg-panel);
-    z-index: 4;
+    order: 4;
+    position: static;
+    transform: none;
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    padding: 2px 0;
   }
   .p2-step { padding: 3px 4px; }
   .p2-step-name { display: none; }
@@ -1411,17 +1554,37 @@ html.motion-off .p2-step-dot {
 /* --- dưới 720px: bỏ chữ ở nút công cụ, chỉ còn icon --- */
 @media (max-width: 720px) {
   .p2-btn-text { display: none; }
+  .p2-navrow .p2-btn-primary .p2-btn-text { display: inline; }
   .p2-btn { padding: 0 9px; }
+  .p2-navrow .p2-btn-primary { padding: 0 14px; }
   .p2-brand-eyebrow { display: none; }
   .p2-actions-hint { font-size: .76rem; }
 }
 
-/* --- dưới 600px: ẩn nhãn, chỉ giữ icon và số --- */
-@media (max-width: 600px) {
+/* --- dưới 640px: giữ mọi chip đọc được, không cắt chữ --- */
+@media (max-width: 640px) {
   .p2-root {
-    --p2-top-h: 84px;
-    --p2-pad-x: 12px;
-    grid-template-rows: var(--p2-top-h) minmax(0, 1.5fr) minmax(0, 1fr);
+    --p2-pad-x: 10px;
+    grid-template-rows: auto minmax(0, 1fr) max-content;
+  }
+
+  .p2-top {
+    min-height: 0;
+    gap: 4px 8px;
+    padding: 4px var(--p2-pad-x);
+  }
+
+  .p2-statusbar {
+    gap: 4px;
+  }
+
+  .p2-steps {
+    padding: 0;
+    gap: 4px;
+  }
+
+  .p2-step {
+    padding: 2px 3px;
   }
 
   /* Bốn thẻ thanh đo xuống hai cột hai hàng. Giữ bốn cột ở 390px thì
@@ -1435,7 +1598,7 @@ html.motion-off .p2-step-dot {
   .p2-gauge {
     max-height: none;
     gap: 3px;
-    padding: 6px 8px;
+    padding: 5px 8px;
   }
 
   .p2-gauge-label { font-size: .75rem; letter-spacing: .08em; }
@@ -1444,29 +1607,28 @@ html.motion-off .p2-step-dot {
   .p2-gauge-track { height: 5px; }
 
   .p2-brand-name { font-size: .84rem; }
-  .p2-brand-mark { width: 22px; height: 22px; }
+  .p2-brand-mark { width: 20px; height: 20px; }
 
-  /* ô chỉ số: chỉ còn icon và số, sát nhau */
+  /* ô chỉ số: gọn đệm để nằm vừa một hàng */
   .p2-stat {
-    gap: 5px;
-    padding: 3px 7px;
+    gap: 4px;
+    padding: 2px 6px;
     border-radius: var(--p2-r);
   }
-  /* Giữ nhãn ở mức hẹp nhất có thể đọc, chỉ thu nhỏ cỡ chữ. */
   .p2-stat-label { font-size: .75rem; letter-spacing: .04em; }
-  .p2-stat-value { font-size: .76rem; }
-  .p2-stat-icon { width: 15px; height: 15px; }
+  .p2-stat-value { font-size: .75rem; }
+  .p2-stat-icon { width: 14px; height: 14px; }
 
   /* chấm bước chỉ còn chấm, chữ số giữ nguyên vì nó là số */
   .p2-step-dot { width: 18px; height: 18px; font-size: .75rem; }
 
-  .p2-stage-inner { padding: 8px 12px; }
-  .p2-stage-head { top: 6px; left: 12px; gap: 6px; }
+  .p2-stage-inner { padding: 6px 10px; }
+  .p2-stage-head { top: 6px; left: 10px; gap: 6px; }
   .p2-stage-title { font-size: .92rem; }
   .p2-stage-badge { padding: 3px 7px; font-size: .75rem; }
 
   .p2-wait {
-    margin-top: 30px;
+    margin-top: 24px;
     padding: 14px 12px;
     gap: 8px;
   }
@@ -1474,8 +1636,8 @@ html.motion-off .p2-step-dot {
   .p2-wait-list li { font-size: .75rem; padding: 3px 7px; }
   .p2-wait-note { font-size: .75rem; line-height: 1.5; }
 
-  .p2-actions { padding: 8px 12px 10px; gap: 6px; }
-  .p2-navrow { gap: 6px; }
+  .p2-actions { padding: 6px 10px 8px; gap: 6px; }
+  .p2-navrow { gap: 6px; min-height: 40px; }
   .p2-navrow-left,
   .p2-navrow-right { gap: 6px; }
   .p2-btn-primary { padding: 0 14px; font-size: .76rem; letter-spacing: .1em; }
@@ -1487,66 +1649,24 @@ html.motion-off .p2-step-dot {
   }
 }
 
+/* --- dưới 480px: ẩn nhãn chữ trong pill trạng thái, giữ icon + giá trị để vừa 1 hàng --- */
+@media (max-width: 480px) {
+  .p2-stat-label { display: none; }
+  .p2-statusbar { flex-wrap: nowrap; gap: 4px; }
+  .p2-stat { padding: 2px 6px; gap: 4px; }
+  .p2-stat-value { font-size: 12px; }
+}
+
 /* --- màn rất hẹp 390px --- */
 @media (max-width: 420px) {
   .p2-statusbar { gap: 4px; }
-  .p2-stat { padding: 2px 5px; gap: 4px; }
-  .p2-stat-value { font-size: .7rem; }
-  .p2-brand-name { font-size: .78rem; }
+  .p2-stat { padding: 3px 6px; gap: 4px; }
+  .p2-stat-value { font-size: 12px; }
+  .p2-stat-label { font-size: 12px; }
+  .p2-brand-name { font-size: .82rem; }
   .p2-step-sep { width: 3px; }
   .p2-navrow .p2-btn-text { display: none; }
 
-  /* Thanh chip và dải bước nằm cùng một hàng trên desktop. Ở 390px
-     chúng chồng lên nhau, làm chip "TRỄ LIÊN LẠC" bị cắt giữa từ. Tách
-     thành hai hàng, giấu hẳn chip thứ ba (đồng đội còn sống đã có trong
-     bốn ô đo tài nguyên ở dưới). Bỏ overflow:hidden vì chính nó cắt
-     mất chữ của chip khi hai hàng chưa đủ chỗ. */
-  .p2-root { --p2-top-h: 112px; }
-  .p2-top {
-    /* Bốn cột của desktop không vừa 390px. Chuyển về hai hàng: hàng một
-       là nhận diện + chỉ số + công cụ, hàng hai là dải bước. Trước đây
-       cột bước nằm cùng hàng với chỉ số nên đè lên chip "TRỄ LIÊN LẠC". */
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-rows: auto auto;
-    /* Desktop dùng grid-template-areas; nếu chỉ đổi columns/rows mà
-       giữ areas cũ thì status vẫn nằm hàng một, steps chồng lên nó. */
-    grid-template-areas:
-      'brand status tools'
-      'steps steps steps';
-    align-content: center;
-    row-gap: 2px;
-  }
-  .p2-statusbar {
-    justify-content: flex-start;
-    overflow: hidden;
-    max-width: 100%;
-  }
-  .p2-stat:nth-child(2) {
-    min-width: 0;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .p2-stat:nth-child(3) { display: none; }
-  /* Chip DSN cũng đã có trong badge "DSN" ngay dưới tiêu đề. Ở 390px
-     giữ nó chỉ làm toggle VI/EN và bánh răng đè lên chữ. */
-  .p2-stat:nth-child(1) { display: none; }
-  .p2-tools { flex-shrink: 0; }
-  .p2-steps {
-    /* Desktop đặt dải bước bằng position:absolute để căn giữa thanh.
-       Ở đây phải trả về static, nếu không grid không đẩy được nó
-       xuống hàng hai và nó vẫn đè lên chip "TRỄ LIÊN LẠC". */
-    position: static;
-    grid-column: 1 / -1;
-    grid-row: 2;
-    justify-content: center;
-    margin-left: 0;
-    padding: 2px 0;
-  }
-
-  /* Đoạn dẫn truyện và bảng bản ghi thuộc cùng một cột. Cho phép xuống
-     dòng tự nhiên thay vì bị card kế tiếp đè lên dòng cuối. */
   .p2-stage-inner { padding-bottom: 16px; }
   .p2-stage-head { position: static; }
 }
@@ -1567,4 +1687,168 @@ html.motion-off .p2-step-dot {
   .p2-wait-list { display: none; }
   .p2-wait-note { font-size: .75rem; }
   .p2-stage-head { display: none; }
+}
+
+/* ============================================================
+   GAME HUD SHELL OVERRIDE: SINGLE-ROW VISOR & TACTICAL DOCK
+   Loại bỏ cảm giác thanh công cụ nhiều tầng kiểu dashboard:
+   gộp thanh trên về đúng 1 dải visor 50px và gom thanh đáy về
+   1 dải điều khiển chiến thuật 58px để cảnh game chiếm 87% màn.
+   ============================================================ */
+
+.p2-stage-inner {
+  padding: 0;
+}
+
+.p2-stage.has-feature .p2-stage-head {
+  display: none;
+}
+
+@media (min-width: 961px) {
+  .p2-top {
+    flex-wrap: nowrap;
+    min-height: 50px;
+    padding: 4px clamp(14px, 1.8vw, 24px);
+    background:
+      linear-gradient(180deg, rgba(6, 10, 18, .92) 0%, rgba(8, 13, 22, .72) 100%);
+    border-bottom: 1px solid color-mix(in srgb, var(--cyan) 32%, var(--line));
+  }
+
+  .p2-brand-eyebrow {
+    display: none;
+  }
+
+  .p2-tools .p2-btn:not(.p2-lang) .p2-btn-text {
+    display: none;
+  }
+
+  .p2-steps {
+    order: 2;
+    flex: 0 0 auto;
+    overflow: visible;
+    padding: 2px 4px;
+    gap: 6px;
+  }
+
+  .p2-statusbar {
+    order: 3;
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-left: auto;
+  }
+
+  .p2-tools {
+    order: 4;
+    flex: 0 0 auto;
+  }
+
+  .p2-step {
+    flex: 0 0 auto;
+    padding: 5px 12px;
+    border-radius: 0;
+    clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+    background: rgba(12, 18, 28, .78);
+    border-color: color-mix(in srgb, var(--cyan) 28%, var(--line));
+  }
+
+  .p2-step.is-current {
+    padding: 5px 18px 5px 14px;
+    background: linear-gradient(90deg, rgba(232, 163, 61, .28), rgba(232, 163, 61, .14));
+    border-color: var(--amber);
+  }
+
+  .p2-step.is-current .p2-step-name {
+    display: inline;
+    color: var(--amber);
+    font-weight: 700;
+  }
+}
+
+@media (min-width: 961px) and (max-width: 1540px) {
+  .p2-stat-label {
+    display: none;
+  }
+}
+
+/* Ẩn dòng nhắc chung kiểu văn bản hành chính để nhường chỗ cho cảnh */
+.p2-actions-hint {
+  display: none !important;
+}
+
+@media (min-width: 980px) {
+  .p2-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    padding: 7px clamp(14px, 1.8vw, 24px);
+    background:
+      linear-gradient(180deg, rgba(7, 11, 18, .82) 0%, rgba(5, 8, 14, .95) 100%);
+    border-top: 1px solid color-mix(in srgb, var(--cyan) 30%, var(--line));
+  }
+
+  .p2-navrow {
+    display: contents;
+  }
+
+  .p2-navrow-left {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .p2-board {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 8px;
+    max-width: 960px;
+    width: 100%;
+    justify-self: center;
+  }
+
+  .p2-navrow-right {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .p2-gauge {
+    padding: 5px 11px 6px;
+    gap: 4px;
+    border-radius: 3px;
+    clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+    background: linear-gradient(165deg, rgba(14, 21, 32, .88), rgba(8, 12, 20, .92));
+  }
+
+  .p2-gauge-sub {
+    display: none;
+  }
+
+  .p2-btn-primary {
+    min-height: 44px;
+    padding: 0 22px;
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  }
+}
+
+/* Bước 3 (Bệ phóng): ẩn bảng 4 thanh trùng và thanh phụ, chỉ giữ hàng nút BƯỚC TRƯỚC gọn max-content ở mọi bề rộng */
+.p2-root[data-step="cml4"] .p2-board,
+.p2-root[data-step="cml4"] .p2-actions-inner {
+  display: none !important;
+}
+
+.p2-root[data-step="cml4"] .p2-actions {
+  height: max-content;
+  padding: 6px var(--p2-pad-x);
+}
+
+/* Bước 4 (Bay và hạ cánh) & Tổng kết: giấu 4 thanh thiết kế tĩnh để màn vũ trụ chiếm trọn khung */
+.p2-root[data-step="execution"] .p2-board,
+.p2-root[data-step="summary"] .p2-actions {
+  display: none !important;
+}
+
+.p2-root[data-step="execution"] .p2-actions {
+  padding: 5px clamp(14px, 1.8vw, 24px);
 }

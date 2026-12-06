@@ -50,14 +50,14 @@ import { playOneShotSfx, stopAllSceneSfx } from './audio-sfx.js';
    console.warn cho mỗi file, và không hỏi lại file đã biết là thiếu.
    ============================================================ */
 
-const MUSIC_DIR = new URL('.', import.meta.url).href + 'assets/audio/prologue/';
+const MUSIC_DIR = new URL('.', import.meta.url).href + 'assets/audio/music/';
 
 /* Mỗi mục: file, nhịp bắt đầu, nhịp kết thúc (tính cả hai) */
 const MUSIC_CUES = [
-  { file: 'theme-open.mp3',    from: 1,  to: 3,  gain: 0.42, fadeMs: 1200 },
-  { file: 'theme-storm.mp3',   from: 4,  to: 6,  gain: 0.56, fadeMs: 900  },
-  { file: 'theme-silence.mp3', from: 7,  to: 8,  gain: 0.20, fadeMs: 1400 },
-  { file: 'theme-hope.mp3',    from: 9,  to: 11, gain: 0.50, fadeMs: 1200 },
+  { file: 'theme.mp3',   from: 1,  to: 3,  gain: 0.42, fadeMs: 1200 },
+  { file: 'tension.mp3', from: 4,  to: 6,  gain: 0.56, fadeMs: 900  },
+  { file: 'mars.mp3',    from: 7,  to: 8,  gain: 0.25, fadeMs: 1400 },
+  { file: 'theme.mp3',   from: 9,  to: 11, gain: 0.50, fadeMs: 1200 },
 ];
 
 /* ---------- trạng thái nhạc nền ---------- */

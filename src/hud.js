@@ -23,6 +23,7 @@ const T = {
     'hud.power': 'Điện',
     'hud.oxygen': 'Oxy',
     'hud.seal': 'Độ kín',
+    'hud.critical': 'Cảnh báo nghiêm trọng: {name} xuống dưới 15% ({value}%)',
   },
   en: {
     'hud.character': 'Astronaut',
@@ -34,8 +35,17 @@ const T = {
     'hud.power': 'Power',
     'hud.oxygen': 'Oxygen',
     'hud.seal': 'Seal',
+    'hud.critical': 'Critical alert: {name} below 15% ({value}%)',
   },
 };
+
+function motionAllowed() {
+  if (document.documentElement.classList.contains('motion-off')) return false;
+  try {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  } catch { /* ignore */ }
+  return true;
+}
 
 /* Số vạch chia trên mỗi thanh. Mười vạch đủ mịn để thấy thay đổi
    vài phần trăm mà vẫn đếm được bằng mắt, mười lăm vạch thì rối. */
@@ -115,10 +125,12 @@ export function createHud({ container, stats, getLang = () => 'vi', onLangChange
   root.className = 'hud';
   root.innerHTML = `
     <div class="hud-groups"></div>
+    <div class="hud-live" aria-live="polite" aria-atomic="true"></div>
   `;
   container.appendChild(root);
 
   const groupsEl = root.querySelector('.hud-groups');
+  const liveEl = root.querySelector('.hud-live');
 
   /* ---------- dựng thanh ---------- */
 
@@ -172,6 +184,11 @@ export function createHud({ container, stats, getLang = () => 'vi', onLangChange
         spec: item,
         litCount: -1,
         lastShown: -1,
+        displayVal: 0,
+        rafId: 0,
+        prevPct: null,
+        flashTimer: 0,
+        wasCritical: false,
         lastRaw: null,
         trendDir: 0,
       };
@@ -182,6 +199,40 @@ export function createHud({ container, stats, getLang = () => 'vi', onLangChange
   });
 
   /* ---------- vẽ ---------- */
+
+  function animateNumber(b, target) {
+    if (b.rafId) {
+      window.cancelAnimationFrame(b.rafId);
+      b.rafId = 0;
+    }
+    if (b.lastShown === -1 || !motionAllowed()) {
+      b.displayVal = target;
+      b.valueEl.textContent = String(target);
+      return;
+    }
+    const from = b.displayVal;
+    if (from === target) {
+      b.valueEl.textContent = String(target);
+      return;
+    }
+    const start = performance.now();
+    const duration = 400;
+    function step(now) {
+      const p = Math.min(1, (now - start) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      const val = from + (target - from) * eased;
+      b.displayVal = val;
+      b.valueEl.textContent = String(Math.round(val));
+      if (p < 1) {
+        b.rafId = window.requestAnimationFrame(step);
+      } else {
+        b.rafId = 0;
+        b.displayVal = target;
+        b.valueEl.textContent = String(target);
+      }
+    }
+    b.rafId = window.requestAnimationFrame(step);
+  }
 
   function paint(snapshot) {
     if (!snapshot) return;
@@ -194,6 +245,7 @@ export function createHud({ container, stats, getLang = () => 'vi', onLangChange
       const pct = Math.max(0, Math.min(100, (raw / max) * 100));
       const shown = Math.round(raw);
       const danger = raw <= b.spec.warn;
+      const critical = pct < 15;
 
       /* Chỉ số Điện có mũi tên: so với lần vẽ trước để biết đang
          sạc hay đang hao. Không đổi thì để nguyên mũi tên cũ, tránh
@@ -212,10 +264,24 @@ export function createHud({ container, stats, getLang = () => 'vi', onLangChange
       }
 
       if (shown !== b.lastShown) {
+        animateNumber(b, shown);
         b.lastShown = shown;
-        b.valueEl.textContent = shown;
         b.bar.setAttribute('aria-valuenow', String(shown));
       }
+
+      if (b.prevPct !== null) {
+        const delta = pct - b.prevPct;
+        if ((delta <= -2 || delta >= 2) && motionAllowed()) {
+          b.bar.classList.remove('is-drop', 'is-rise');
+          void b.bar.offsetWidth;
+          b.bar.classList.add(delta <= -2 ? 'is-drop' : 'is-rise');
+          window.clearTimeout(b.flashTimer);
+          b.flashTimer = window.setTimeout(() => {
+            b.bar.classList.remove('is-drop', 'is-rise');
+          }, 600);
+        }
+      }
+      b.prevPct = pct;
 
       /* Số vạch đã đầy. Làm tròn lên để chỉ số còn sống sót mà thấp
          vẫn hiện ít nhất một vạch, nhìn là biết chưa chết hẳn. */
@@ -230,6 +296,14 @@ export function createHud({ container, stats, getLang = () => 'vi', onLangChange
       b.cell.style.setProperty('--stat-color', danger ? '#E5484D' : b.spec.color);
       b.cell.classList.toggle('is-danger', danger);
       b.cell.classList.toggle('is-low', !danger && pct < 45);
+      b.cell.classList.toggle('is-critical', critical);
+
+      if (critical && !b.wasCritical && liveEl) {
+        liveEl.textContent = t('hud.critical')
+          .replace('{name}', t('hud.' + id))
+          .replace('{value}', String(Math.round(pct)));
+      }
+      b.wasCritical = critical;
     }
   }
 
@@ -266,6 +340,10 @@ export function createHud({ container, stats, getLang = () => 'vi', onLangChange
   /* ---------- dọn dẹp ---------- */
 
   function destroy() {
+    for (const b of Object.values(bars)) {
+      if (b.rafId) window.cancelAnimationFrame(b.rafId);
+      if (b.flashTimer) window.clearTimeout(b.flashTimer);
+    }
     if (typeof offStats === 'function') offStats();
     if (typeof offLang === 'function') offLang();
     root.remove();

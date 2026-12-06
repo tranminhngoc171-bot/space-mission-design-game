@@ -43,11 +43,13 @@
   bottom: 0;
   z-index: 20;
   display: block;
-  padding: 0;
+  max-width: 100%;
+  padding: 24px 0 0;
   margin: 0;
-  background: none;
+  background: linear-gradient(180deg, transparent 0%, rgba(7, 9, 13, 0.88) 45%);
   pointer-events: none;
-  overflow: visible;
+  overflow-x: hidden;
+  overflow-y: visible;
 }
 
 /* Thanh công cụ đáy.
@@ -67,7 +69,7 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  max-width: none;
+  max-width: 100%;
   margin: 0;
   padding: 10px clamp(14px, 2vw, 26px) calc(10px + env(safe-area-inset-bottom, 0px));
   background: color-mix(in srgb, var(--bg-void, #07090d) 86%, transparent);
@@ -88,6 +90,59 @@
   align-items: center;
   gap: 8px;
   border-radius: 4px;
+  background: color-mix(in srgb, var(--bg-panel) 88%, transparent);
+  border: 1px solid var(--line-strong);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .05),
+    0 2px 8px rgba(0, 0, 0, .28);
+  transition:
+    border-color var(--st-dur-move) var(--st-ease-out),
+    background-color var(--st-dur-move) var(--st-ease-out),
+    transform var(--st-dur-move) var(--st-ease-out),
+    box-shadow var(--st-dur-move) var(--st-ease-out);
+}
+
+.has-new-scene .base-card:hover,
+.has-new-scene .base-card:focus-visible {
+  background: color-mix(in srgb, var(--bg-raise) 94%, transparent);
+  border-color: var(--amber-dim);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .08),
+    0 0 0 1px var(--amber-dim),
+    0 6px 16px rgba(0, 0, 0, .4);
+}
+
+.has-new-scene .base-card:focus-visible {
+  border-color: var(--amber);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .08),
+    0 0 0 2px var(--amber-glow);
+}
+
+.has-new-scene .base-card:active {
+  transform: translateY(1px);
+}
+
+.has-new-scene .base-card.is-locked {
+  padding-right: 36px;
+  background: color-mix(in srgb, var(--bg-deep) 82%, transparent);
+  border-style: dashed;
+  border-color: var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .02);
+  opacity: .72;
+}
+
+.has-new-scene .base-card.is-locked:hover,
+.has-new-scene .base-card.is-locked:focus-visible {
+  transform: none;
+  border-color: var(--line-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03);
+}
+
+.has-new-scene .base-card-lock {
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
 }
 
 .has-new-scene .base-card-icon {
@@ -153,7 +208,7 @@
   text-align: center;
   pointer-events: none;
   font-family: var(--st-font-body, system-ui, sans-serif);
-  font-size: clamp(.72rem, .68rem + .16vw, .82rem);
+  font-size: clamp(.75rem, .7rem + .16vw, .85rem);
   line-height: 1.4;
   letter-spacing: .01em;
   text-transform: none;
@@ -230,7 +285,309 @@
 /* Tôn trọng lựa chọn giảm chuyển động: bỏ hiệu ứng mờ nền vì nó tốn
    tài nguyên và không cần thiết. */
 html.motion-off .has-new-scene .base-grid,
-html.motion-off .has-new-scene .base-grid {
+html.motion-off .has-new-scene .base-bag-panel {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+}
+
+html.motion-off .has-new-scene .base-card,
+html.motion-off .has-new-scene .base-idle {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .has-new-scene .base-grid,
+  .has-new-scene .base-bag-panel {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .has-new-scene .base-card,
+  .has-new-scene .base-idle {
+    transition: none;
+  }
+}
+
+/* Bàn chế tạo (craft.js): nâng z-index lên trên .hud2 (40) để thanh HUD
+   và widget nhật ký không bao giờ che mất tiêu đề "Bàn chế tạo". */
+.craft-screen {
+  z-index: 160;
+}
+
+/* Nhật ký sứ mệnh khi thu gọn trong sân khấu căn cứ: mở rộng bề ngang viên
+   thuốc tối đa min(350px, 52vw) và chừa lề phải khi huy hiệu +1 hiện để
+   dòng tóm tắt mục tiêu không bao giờ bị cắt cụt giữa chữ. */
+.has-new-scene .hud2-log[data-collapsed="true"] {
+  width: min(350px, 52vw);
+}
+
+.has-new-scene .hud2-log[data-collapsed="true"] .hud2-log-title {
+  flex: 0 0 auto;
+  letter-spacing: .1em;
+}
+
+.has-new-scene .hud2-log[data-collapsed="true"] .hud2-log-peek {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.has-new-scene .hud2-log:has(.hud2-badge.is-on) .hud2-log-peek {
+  padding-right: 28px;
+}
+
+@media (max-width: 640px) {
+  .has-new-scene .hud2-log[data-collapsed="true"] {
+    width: min(320px, calc(100vw - 20px));
+  }
+}
+
+/* Túi đồ: đồng bộ bo góc (modal --st-radius-lg, thẻ con --st-radius)
+   và căn chỉnh dòng gợi ý ("Đem ra nông trại gieo") gọn gàng. */
+.has-new-scene .base-bag-panel {
+  border-radius: var(--st-radius-lg);
+  background: color-mix(in srgb, var(--bg-panel) 90%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--line-strong);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, .68),
+    inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+
+.has-new-scene .base-bag-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(148px, 100%), 1fr));
+}
+
+.has-new-scene .base-item {
+  border-radius: var(--st-radius);
+  justify-content: space-between;
+}
+
+.has-new-scene .base-item-hint {
+  margin-top: auto;
+  letter-spacing: .04em;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+/* ============================================================
+   TRẠM TƯƠNG TÁC TRONG CĂN CỨ (.bs-hot)
+   Nâng cấp điểm tương tác với ngoặc ngắm HUD [  ], vòng phát tín hiệu
+   hổ phách nhịp nhẹ, và nhãn kính tối có chấm trạng thái phát sáng.
+   ============================================================ */
+
+.has-new-scene .bs-hot::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--amber) 52%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--amber) 24%, transparent);
+  opacity: .24;
+  transform: scale(.92);
+  pointer-events: none;
+  transition:
+    opacity var(--st-dur-move) var(--st-ease-out),
+    transform var(--st-dur-move) var(--st-ease-out),
+    border-color var(--st-dur-move) var(--st-ease-out);
+}
+
+.has-new-scene .bs-hot:hover::before,
+.has-new-scene .bs-hot:focus-visible::before,
+.has-new-scene .bs-hot.is-hot::before {
+  border-color: color-mix(in srgb, var(--amber) 84%, transparent);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--amber) 45%, transparent),
+    inset 0 0 10px color-mix(in srgb, var(--amber) 20%, transparent);
+  animation: bs-beacon-pulse 1.9s var(--st-ease-out) infinite;
+}
+
+@keyframes bs-beacon-pulse {
+  0% {
+    opacity: .85;
+    transform: scale(.88);
+  }
+  70% {
+    opacity: .16;
+    transform: scale(1.36);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.44);
+  }
+}
+
+/* Ngoặc ngắm [  ] ôm sát hai bên trạm khi rê chuột hoặc focus */
+.has-new-scene .bs-hot-frame {
+  overflow: visible;
+}
+
+.has-new-scene .bs-hot-frame::before,
+.has-new-scene .bs-hot-frame::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 36px;
+  pointer-events: none;
+  opacity: 0;
+  border-top: 2px solid var(--amber);
+  border-bottom: 2px solid var(--amber);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--amber) 68%, transparent));
+  transition:
+    opacity var(--st-dur-move) var(--st-ease-out),
+    transform var(--st-dur-move) var(--st-ease-out);
+}
+
+.has-new-scene .bs-hot-frame::before {
+  left: -6px;
+  border-left: 2px solid var(--amber);
+  border-radius: var(--st-radius) 0 0 var(--st-radius);
+  transform: translate(-6px, -50%) scaleY(.82);
+}
+
+.has-new-scene .bs-hot-frame::after {
+  right: -6px;
+  border-right: 2px solid var(--amber);
+  border-radius: 0 var(--st-radius) var(--st-radius) 0;
+  transform: translate(6px, -50%) scaleY(.82);
+}
+
+.has-new-scene .bs-hot:hover .bs-hot-frame::before,
+.has-new-scene .bs-hot:focus-visible .bs-hot-frame::before,
+.has-new-scene .bs-hot.is-hot .bs-hot-frame::before {
+  opacity: 1;
+  transform: translate(0, -50%) scaleY(1);
+}
+
+.has-new-scene .bs-hot:hover .bs-hot-frame::after,
+.has-new-scene .bs-hot:focus-visible .bs-hot-frame::after,
+.has-new-scene .bs-hot.is-hot .bs-hot-frame::after {
+  opacity: 1;
+  transform: translate(0, -50%) scaleY(1);
+}
+
+/* Nhãn trạm dạng viên thuốc kính tối kèm chấm trạng thái phát sáng */
+.has-new-scene .bs-hot-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 10px;
+  border-radius: 999px;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--bg-panel) 88%, transparent) 0%,
+    color-mix(in srgb, var(--bg-void) 92%, transparent) 100%);
+  border: 1px solid color-mix(in srgb, var(--line-strong) 88%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .08),
+    0 6px 18px color-mix(in srgb, var(--bg-void) 82%, transparent);
+  backdrop-filter: blur(8px) saturate(1.15);
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  transition:
+    opacity var(--st-dur-move) var(--st-ease-out),
+    border-color var(--st-dur-move) var(--st-ease-out),
+    background var(--st-dur-move) var(--st-ease-out),
+    box-shadow var(--st-dur-move) var(--st-ease-out),
+    color var(--st-dur-move) var(--st-ease-out);
+}
+
+.has-new-scene .bs-hot[data-side="left"] .bs-hot-label {
+  border: 1px solid color-mix(in srgb, var(--line-strong) 88%, transparent);
+  border-radius: 999px;
+}
+
+.has-new-scene .bs-hot-label::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 7px 1px color-mix(in srgb, var(--cyan) 72%, transparent);
+  transition:
+    background-color var(--st-dur-move) var(--st-ease-out),
+    box-shadow var(--st-dur-move) var(--st-ease-out);
+}
+
+.has-new-scene .bs-hot:hover .bs-hot-label,
+.has-new-scene .bs-hot:focus-visible .bs-hot-label,
+.has-new-scene .bs-hot.is-hot .bs-hot-label {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--bg-raise) 94%, transparent) 0%,
+    color-mix(in srgb, var(--bg-void) 96%, transparent) 100%);
+  border-color: color-mix(in srgb, var(--amber) 85%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 210, .14),
+    0 0 18px color-mix(in srgb, var(--amber) 30%, transparent),
+    0 8px 22px color-mix(in srgb, var(--bg-void) 86%, transparent);
+}
+
+.has-new-scene .bs-hot:hover .bs-hot-label::before,
+.has-new-scene .bs-hot:focus-visible .bs-hot-label::before,
+.has-new-scene .bs-hot.is-hot .bs-hot-label::before {
+  background: var(--amber);
+  box-shadow: 0 0 9px 2px color-mix(in srgb, var(--amber) 84%, transparent);
+}
+
+@media (max-width: 760px) {
+  .has-new-scene .bs-hot-label,
+  .has-new-scene .bs-hot[data-side="left"] .bs-hot-label,
+  .has-new-scene .bs-hot[data-side="right"] .bs-hot-label {
+    border-radius: var(--st-radius-lg);
+    padding: 4px 8px;
+    gap: 5px;
+    justify-content: center;
+  }
+  .has-new-scene .bs-hot-frame::before,
+  .has-new-scene .bs-hot-frame::after {
+    height: 28px;
+    width: 7px;
+  }
+}
+
+html.motion-off .has-new-scene .bs-hot::before,
+html.motion-off .has-new-scene .bs-hot:hover::before,
+html.motion-off .has-new-scene .bs-hot:focus-visible::before,
+html.motion-off .has-new-scene .bs-hot.is-hot::before {
+  animation: none;
+  transition: none;
+}
+
+html.motion-off .has-new-scene .bs-hot-frame::before,
+html.motion-off .has-new-scene .bs-hot-frame::after,
+html.motion-off .has-new-scene .bs-hot-label,
+html.motion-off .has-new-scene .bs-hot-label::before {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .has-new-scene .bs-hot::before,
+  .has-new-scene .bs-hot:hover::before,
+  .has-new-scene .bs-hot:focus-visible::before,
+  .has-new-scene .bs-hot.is-hot::before {
+    animation: none;
+    transition: none;
+  }
+  .has-new-scene .bs-hot-frame::before,
+  .has-new-scene .bs-hot-frame::after,
+  .has-new-scene .bs-hot-label,
+  .has-new-scene .bs-hot-label::before {
+    transition: none;
+  }
+}
+
+html[data-quality="low"] .has-new-scene .bs-hot-label,
+html[data-quality="low"] .has-new-scene .base-grid,
+html[data-quality="low"] .has-new-scene .base-bag-panel {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-quality="low"] .has-new-scene .bs-hot-label {
+  background: var(--bg-deep);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .75);
+}
+
+html[data-quality="low"] .has-new-scene .bs-hot-frame::before,
+html[data-quality="low"] .has-new-scene .bs-hot-frame::after {
+  filter: none;
 }

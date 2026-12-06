@@ -28,6 +28,30 @@ const ART = {
   dsn: BASE + 'assets/art/icon-dsn-dish.webp',
   uhf: BASE + 'assets/art/icon-uhf-transmitter.webp',
   hex: BASE + 'assets/art/icon-hex-packet.webp',
+  banner1: BASE + 'assets/art/banners/comms-power-bay.webp',
+  banner2: BASE + 'assets/art/banners/comms-mro-pass.webp',
+  banner3: BASE + 'assets/art/banners/comms-dsn-earth.webp',
+};
+
+const BANNER_META = {
+  1: {
+    tagVi: 'BƯỚC 01 · TỦ PHÂN PHỐI ĐIỆN HAB',
+    tagEn: 'STEP 01 · HAB POWER BUS',
+    subVi: 'Cắt tải phụ trợ để dồn 850 W cho bộ phát UHF khẩn cấp',
+    subEn: 'Shed auxiliary loads to route 850 W to the emergency UHF transmitter',
+  },
+  2: {
+    tagVi: 'BƯỚC 02 · TIẾP SÓNG VỆ TINH MRO',
+    tagEn: 'STEP 02 · MRO ORBITAL RELAY',
+    subVi: 'Căn góc ngẩng và tần số UHF trong cửa sổ bay 90 giây',
+    subEn: 'Align dish elevation and UHF carrier during the 90-second orbital pass',
+  },
+  3: {
+    tagVi: 'BƯỚC 03 · MẠNG KHÔNG GIAN SÂU DSN',
+    tagEn: 'STEP 03 · DEEP SPACE NETWORK',
+    subVi: 'Đóng gói khung dữ liệu 16 byte gửi về Goldstone, Madrid và Canberra',
+    subEn: 'Pack 16-byte telemetry frame for Goldstone, Madrid, and Canberra',
+  },
 };
 
 /* Cửa sổ liên lạc vẽ trên radar, tính bằng độ quanh đỉnh trạm. */
@@ -164,6 +188,13 @@ const SHELL = `
       <p class="comms-loading"></p>
 
       <section class="comms-step" data-step="1" hidden>
+        <figure class="comms-scene-banner">
+          <img class="comms-banner-img" data-banner="1" alt="" decoding="async" />
+          <figcaption class="comms-banner-cap">
+            <span class="comms-banner-tag mono" data-btag="1"></span>
+            <strong class="comms-banner-sub" data-bsub="1"></strong>
+          </figcaption>
+        </figure>
         <div class="comms-col">
           <div class="comms-card">
             <div class="comms-card-head">
@@ -241,6 +272,13 @@ const SHELL = `
       </section>
 
       <section class="comms-step" data-step="2" hidden>
+        <figure class="comms-scene-banner">
+          <img class="comms-banner-img" data-banner="2" alt="" decoding="async" />
+          <figcaption class="comms-banner-cap">
+            <span class="comms-banner-tag mono" data-btag="2"></span>
+            <strong class="comms-banner-sub" data-bsub="2"></strong>
+          </figcaption>
+        </figure>
         <div class="comms-col">
           <div class="comms-card comms-radar-card">
             <div class="comms-card-head">
@@ -328,6 +366,13 @@ const SHELL = `
       </section>
 
       <section class="comms-step" data-step="3" hidden>
+        <figure class="comms-scene-banner">
+          <img class="comms-banner-img" data-banner="3" alt="" decoding="async" />
+          <figcaption class="comms-banner-cap">
+            <span class="comms-banner-tag mono" data-btag="3"></span>
+            <strong class="comms-banner-sub" data-bsub="3"></strong>
+          </figcaption>
+        </figure>
         <div class="comms-col">
           <div class="comms-card comms-pkts-card">
             <div class="comms-card-head">
@@ -653,8 +698,13 @@ export function startComms({ container, onDone } = {}) {
   function tickLife(dt) {
     const oxygenOn = st.on.o2_pump !== false;
     const heatOn = st.on.heater_main !== false;
+    const minT = (DATA && DATA.meda_conditions && Number.isFinite(DATA.meda_conditions.temp_c))
+      ? DATA.meda_conditions.temp_c
+      : -25;
     const nextO2 = oxygenOn ? Math.min(100, st.o2 + dt * 3) : Math.max(0, st.o2 - dt * 4);
-    const nextT = heatOn ? Math.min(21, st.cabin + dt * 0.6) : st.cabin - dt * 1.1;
+    const nextT = heatOn
+      ? Math.min(21, st.cabin + dt * 0.6)
+      : Math.max(minT, st.cabin - dt * 1.1);
     if (Math.abs(nextO2 - st.o2) > 0.05 || Math.abs(nextT - st.cabin) > 0.01) {
       st.o2 = nextO2;
       st.cabin = nextT;
@@ -907,6 +957,7 @@ export function startComms({ container, onDone } = {}) {
       b.classList.toggle('is-on', on);
       b.setAttribute('aria-pressed', String(on));
     });
+    if (st.picked.size === 1) flashStatus(tr('comms.s3.needTwo'));
     renderBudget();
   }
 
@@ -924,7 +975,13 @@ export function startComms({ container, onDone } = {}) {
   function selectionValid() {
     const T = DATA.telemetry_packets;
     const n = st.picked.size;
-    return n > 0 && n <= 3 && totalBytes() <= T.budget_bytes;
+    return n >= 2 && n <= 3 && totalBytes() <= T.budget_bytes;
+  }
+
+  function persistPackets() {
+    try {
+      localStorage.setItem('smdg.commsPackets', JSON.stringify(Array.from(st.picked)));
+    } catch (e) { /* chế độ riêng tư chặn ghi */ }
   }
 
   function renderBudget() {
@@ -971,7 +1028,7 @@ export function startComms({ container, onDone } = {}) {
     btn.classList.toggle('is-ready', ok);
     q('.comms-transmit-note').textContent = ok
       ? tr('comms.s3.ready', { n: fmt(total), max: fmt(budget) })
-      : tr('comms.s3.blocked');
+      : (st.picked.size === 1 ? tr('comms.s3.needTwo') : tr('comms.s3.blocked'));
 
     updateGate();
   }
@@ -1055,6 +1112,7 @@ export function startComms({ container, onDone } = {}) {
   function transmit() {
     if (!selectionValid() || st.flying || st.finished) return;
     st.flying = true;
+    persistPackets();
     q('.comms-flight-lbl').dataset.k = 's3.flying';
     playOneShotSfx('radio-static');
 
@@ -1177,13 +1235,17 @@ export function startComms({ container, onDone } = {}) {
     }
     fillSummary(box);
 
-    later(() => box.classList.add('is-open'), 16);
-    later(finish, 3600);
+    later(() => {
+      box.classList.add('is-open');
+      const go = box.querySelector('.comms-summary-go');
+      if (go) go.focus({ preventScroll: true });
+    }, 16);
   }
 
   function finish() {
     if (st.finished || destroyed) return;
     st.finished = true;
+    persistPackets();
     q('.comms-transmit').disabled = true;
     elNext.disabled = true;
     flashStatus(tr('comms.s3.sent'));
@@ -1199,6 +1261,9 @@ export function startComms({ container, onDone } = {}) {
     } catch (e) {
       console.warn('[comms] không ghi được cờ stage1Done:', e);
     }
+    try {
+      window.dispatchEvent(new CustomEvent('smdg:comms-success'));
+    } catch (e) { /* bỏ qua nếu không dựng được CustomEvent */ }
     if (typeof onDone === 'function') onDone();
   }
 
@@ -1388,6 +1453,18 @@ export function startComms({ container, onDone } = {}) {
     iconOf('.comms-devices-card .comms-card-icon', ART.uhf);
     iconOf('.comms-pkts-card .comms-card-icon', ART.hex);
     iconOf('.comms-mro-icon', ART.mro);
+    iconOf('.comms-banner-img[data-banner="1"]', ART.banner1);
+    iconOf('.comms-banner-img[data-banner="2"]', ART.banner2);
+    iconOf('.comms-banner-img[data-banner="3"]', ART.banner3);
+
+    const isEn = getLang() === 'en';
+    [1, 2, 3].forEach((idx) => {
+      const m = BANNER_META[idx];
+      const tagEl = q(`[data-btag="${idx}"]`);
+      const subEl = q(`[data-bsub="${idx}"]`);
+      if (tagEl) tagEl.textContent = isEn ? m.tagEn : m.tagVi;
+      if (subEl) subEl.textContent = isEn ? m.subEn : m.subVi;
+    });
 
     if (!DATA) return;
 
@@ -1466,6 +1543,8 @@ export function startComms({ container, onDone } = {}) {
   function destroy() {
     if (destroyed) return;
     destroyed = true;
+    document.removeEventListener('keydown', onKey);
+    clearTimeout(statusTimer);
     if (rafId) { clearInterval(rafId); rafId = 0; }
     timers.forEach((id) => { clearTimeout(id); clearInterval(id); });
     timers.clear();

@@ -28,6 +28,18 @@ const BASE = new URL('.', import.meta.url).href;
 const DATA_URL = new URL('../data/nasa/rescue_modules.json', import.meta.url).href;
 const CSS_URL = new URL('css-component-modal.css', import.meta.url).href;
 
+function partArtId(it) {
+  if (!it) return 'launcher_falcon_heavy';
+  if (it.group === 'launcher') {
+    return it.id.startsWith('launcher_') ? it.id : 'launcher_' + it.id;
+  }
+  return it.id;
+}
+
+function partArtUrl(it) {
+  return new URL('./assets/art/parts/' + partArtId(it) + '.webp', import.meta.url).href;
+}
+
 /* ============================================================
    1. CHUỖI SONG NGỮ CỦA RIÊNG MODAL NÀY
    Không sửa src/i18n.js vì các sub khác đang chạy song song.
@@ -41,8 +53,10 @@ const STR = {
     pick: 'Chọn',
     picked: 'Gỡ',
     pickedMark: 'Đang chọn',
+    previewMark: 'Xem trước',
+    detailsLabel: 'Chi tiết',
     lens: 'Mở thông số khoa học',
-    lensShort: 'Thông số khoa học',
+    lensShort: 'Chi tiết',
     done: 'XONG',
 
     gLauncher: 'Động cơ đẩy lên quỹ đạo',
@@ -113,8 +127,10 @@ const STR = {
     pick: 'Select',
     picked: 'Remove',
     pickedMark: 'Selected',
+    previewMark: 'Preview',
+    detailsLabel: 'Details',
     lens: 'Open the science spec',
-    lensShort: 'Science spec',
+    lensShort: 'Details',
     done: 'DONE',
 
     gLauncher: 'Launch to orbit',
@@ -774,6 +790,7 @@ export function openComponentModal({ group, engine, onClose } = {}) {
       </header>
 
       <div class="p2cm-scroll">
+        <section class="p2cm-hero" aria-live="polite" hidden></section>
         <ul class="p2cm-list" id="${listId}" role="list"></ul>
         <p class="p2cm-empty" hidden>${escapeHtml(T('noItems'))}</p>
         ${g.kind === 'trajectory' ? `<p class="p2cm-traj-note">${escapeHtml(T('trajNote'))}</p>` : ''}
@@ -796,14 +813,28 @@ export function openComponentModal({ group, engine, onClose } = {}) {
             </button>
           </header>
           <div class="p2cm-sci-body">
-            <h3 class="p2cm-sci-title" id="${sciId}"></h3>
-            <p class="p2cm-sci-nasa mono"></p>
-            <p class="p2cm-sci-trade"></p>
+            <div class="p2cm-sci-hero">
+              <div class="p2cm-sci-media">
+                <img class="p2cm-sci-img" src="" alt="" width="384" height="384" loading="lazy" decoding="async">
+                <span class="p2cm-sci-fb" aria-hidden="true"></span>
+                <div class="p2cm-sci-scrim" aria-hidden="true"></div>
+                <div class="p2cm-sci-hero-txt">
+                  <p class="p2cm-sci-nasa mono"></p>
+                  <h3 class="p2cm-sci-title" id="${sciId}"></h3>
+                </div>
+              </div>
+            </div>
             <h4 class="p2cm-sci-h mono"></h4>
             <dl class="p2cm-spec"></dl>
-            <h4 class="p2cm-sci-h mono"></h4>
-            <p class="p2cm-sci-phys"></p>
-            <p class="p2cm-sci-src"></p>
+            <details class="p2cm-details">
+              <summary class="p2cm-details-sum">${escapeHtml(T('detailsLabel'))}</summary>
+              <div class="p2cm-details-body">
+                <p class="p2cm-sci-trade"></p>
+                <h4 class="p2cm-sci-h mono"></h4>
+                <p class="p2cm-sci-phys"></p>
+                <p class="p2cm-sci-src"></p>
+              </div>
+            </details>
             <a class="p2cm-sci-link" target="_blank" rel="noopener noreferrer"></a>
           </div>
         </div>
@@ -870,9 +901,50 @@ export function openComponentModal({ group, engine, onClose } = {}) {
     return chips;
   }
 
-  /* ---------- dựng danh sách ---------- */
+  /* ---------- hero spotlight + danh sách ---------- */
+
+  function renderHero() {
+    const box = q('.p2cm-hero');
+    if (!box) return;
+    const heroItem = items.find((it) => isSelected(it)) || items[0] || null;
+    if (!heroItem) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    box.hidden = false;
+    const on = isSelected(heroItem);
+    const specs = specRows(heroItem).slice(1, 5);
+    const trade = pick(heroItem, 'tradeoff');
+    const phys = pick(heroItem, 'physics');
+    const url = partArtUrl(heroItem);
+
+    box.innerHTML = `
+      <div class="p2cm-hero-media">
+        <img class="p2cm-hero-img" src="${url}" alt="" width="384" height="384" loading="lazy" decoding="async">
+        <span class="p2cm-hero-fb" aria-hidden="true">${svgIcon(iconKeyFor(heroItem), 'p2cm-hero-svg')}</span>
+        <div class="p2cm-hero-scrim" aria-hidden="true"></div>
+        <span class="p2cm-hero-badge mono ${on ? 'is-on' : ''}">${escapeHtml(on ? T('pickedMark') : T('previewMark'))}</span>
+        <div class="p2cm-hero-ov">
+          <p class="p2cm-hero-sub mono">${escapeHtml(isEn() ? heroItem.nameVi : heroItem.nameEn)}</p>
+          <h3 class="p2cm-hero-name">${escapeHtml(pick(heroItem, 'name'))}</h3>
+        </div>
+      </div>
+      <dl class="p2cm-spec p2cm-hero-specs">
+        ${specs.map((r) => `<div class="p2cm-spec-row"><dt>${escapeHtml(r[0])}</dt><dd class="mono">${escapeHtml(r[1])}</dd></div>`).join('')}
+      </dl>
+      ${(trade || phys) ? `
+      <details class="p2cm-details p2cm-hero-details">
+        <summary class="p2cm-details-sum">${escapeHtml(T('detailsLabel'))}</summary>
+        <div class="p2cm-details-body">
+          ${trade ? `<p class="p2cm-txt">${escapeHtml(trade)}</p>` : ''}
+          ${phys ? `<p class="p2cm-txt en">${escapeHtml(phys)}</p>` : ''}
+        </div>
+      </details>` : ''}`;
+  }
 
   function renderList() {
+    renderHero();
     const ul = q('.p2cm-list');
     ul.innerHTML = '';
 
@@ -889,8 +961,8 @@ export function openComponentModal({ group, engine, onClose } = {}) {
       li.dataset.id = it.id;
       li.dataset.sel = on ? 'yes' : 'no';
 
-      const trade = pick(it, 'tradeoff');
       const chips = statChips(it)
+        .slice(0, 2)
         .map(
           (c) =>
             `<li class="p2cm-stat"><span class="p2cm-stat-k mono">${escapeHtml(c.k)}</span>` +
@@ -900,10 +972,12 @@ export function openComponentModal({ group, engine, onClose } = {}) {
 
       li.innerHTML = `
         <article class="p2cm-card${on ? ' is-picked' : ''}" data-card="${it.id}">
-          <span class="p2cm-art" aria-hidden="true">${svgIcon(iconKeyFor(it))}</span>
+          <span class="p2cm-art">
+            <img class="p2cm-art-img" src="${partArtUrl(it)}" alt="" width="384" height="384" loading="lazy" decoding="async">
+            <span class="p2cm-art-fb" aria-hidden="true">${svgIcon(iconKeyFor(it))}</span>
+          </span>
           <div class="p2cm-body">
             <p class="p2cm-name">${escapeHtml(pick(it, 'name'))}</p>
-            <p class="p2cm-trade">${escapeHtml(clip(trade, 90))}</p>
             <ul class="p2cm-stats">${chips}</ul>
           </div>
           <div class="p2cm-acts">
@@ -1017,19 +1091,31 @@ export function openComponentModal({ group, engine, onClose } = {}) {
     const panel = q('.p2cm-sci');
     panel.hidden = false;
 
-    q('.p2cm-sci-title').textContent = pick(it, 'name');
-    q('.p2cm-sci-nasa').textContent = isEn() ? it.nameVi : it.nameEn;
+    const media = panel.querySelector('.p2cm-sci-media');
+    const sciImg = panel.querySelector('.p2cm-sci-img');
+    const sciFb = panel.querySelector('.p2cm-sci-fb');
+    if (media && sciImg) {
+      media.classList.remove('no-art');
+      sciImg.src = partArtUrl(it);
+    }
+    if (sciFb) sciFb.innerHTML = svgIcon(iconKeyFor(it), 'p2cm-sci-svg');
 
-    /* Tradeoff đầy đủ, không cắt, cả hai thứ tiếng. */
-    q('.p2cm-sci-trade').innerHTML =
-      `<span class="p2cm-lang mono">VI</span><span class="p2cm-txt">${escapeHtml(it.tradeoff_vi || '')}</span>` +
-      `<span class="p2cm-lang mono">EN</span><span class="p2cm-txt en">${escapeHtml(it.tradeoff_en || '')}</span>`;
+    panel.querySelector('.p2cm-sci-title').textContent = pick(it, 'name');
+    panel.querySelector('.p2cm-sci-nasa').textContent = isEn() ? it.nameVi : it.nameEn;
 
-    const heads = qa('.p2cm-sci-h');
+    const detSum = panel.querySelector('.p2cm-details-sum');
+    if (detSum) detSum.textContent = T('detailsLabel');
+    const det = panel.querySelector('.p2cm-details');
+    if (det) det.open = false;
+
+    panel.querySelector('.p2cm-sci-trade').innerHTML =
+      `<span class="p2cm-lang mono">${isEn() ? 'EN' : 'VI'}</span><span class="p2cm-txt">${escapeHtml(pick(it, 'tradeoff'))}</span>`;
+
+    const heads = Array.from(panel.querySelectorAll('.p2cm-sci-h'));
     if (heads[0]) heads[0].textContent = T('specTitle');
     if (heads[1]) heads[1].textContent = T('physicsTitle');
 
-    q('.p2cm-spec').innerHTML = specRows(it)
+    panel.querySelector('.p2cm-spec').innerHTML = specRows(it)
       .map(
         (r) =>
           `<div class="p2cm-spec-row"><dt>${escapeHtml(r[0])}</dt>` +
@@ -1037,23 +1123,22 @@ export function openComponentModal({ group, engine, onClose } = {}) {
       )
       .join('');
 
-    q('.p2cm-sci-phys').innerHTML =
-      `<span class="p2cm-lang mono">VI</span><span class="p2cm-txt">${escapeHtml(it.physics_vi || '')}</span>` +
-      `<span class="p2cm-lang mono">EN</span><span class="p2cm-txt en">${escapeHtml(it.physics_en || '')}</span>`;
+    panel.querySelector('.p2cm-sci-phys').innerHTML =
+      `<span class="p2cm-lang mono">${isEn() ? 'EN' : 'VI'}</span><span class="p2cm-txt">${escapeHtml(pick(it, 'physics'))}</span>`;
 
-    q('.p2cm-sci-src').innerHTML =
+    panel.querySelector('.p2cm-sci-src').innerHTML =
       `<span class="p2cm-sci-src-k mono">${escapeHtml(T('specSrc'))}:</span> ` +
       escapeHtml(it.source || T('sciNote'));
 
-    const a = q('.p2cm-sci-link');
+    const a = panel.querySelector('.p2cm-sci-link');
     a.href = nasaLinkFor(it);
     a.innerHTML = `<span>${escapeHtml(T('nasaLink'))}</span>${EXT_SVG}`;
     a.setAttribute('aria-label', T('nasaLink') + ' · ' + (isEn() ? it.nameEn : it.nameVi));
 
-    const x = q('.p2cm-sci-x');
+    const x = panel.querySelector('.p2cm-sci-x');
     if (x) x.focus({ preventScroll: true });
     panel.scrollTop = 0;
-    const body = q('.p2cm-sci-body');
+    const body = panel.querySelector('.p2cm-sci-body');
     if (body) body.scrollTop = 0;
   }
 
@@ -1135,6 +1220,21 @@ export function openComponentModal({ group, engine, onClose } = {}) {
   }
 
   /* ---------- sự kiện chuột ---------- */
+
+  root.addEventListener('error', (ev) => {
+    const img = ev.target;
+    if (!img || !img.classList) return;
+    if (img.classList.contains('p2cm-art-img')) {
+      const box = img.closest('.p2cm-art');
+      if (box) box.classList.add('no-art');
+    } else if (img.classList.contains('p2cm-hero-img')) {
+      const box = img.closest('.p2cm-hero-media');
+      if (box) box.classList.add('no-art');
+    } else if (img.classList.contains('p2cm-sci-img')) {
+      const box = img.closest('.p2cm-sci-media');
+      if (box) box.classList.add('no-art');
+    }
+  }, true);
 
   root.addEventListener('click', (ev) => {
     const closeEl = ev.target.closest('[data-close]');

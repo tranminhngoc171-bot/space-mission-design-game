@@ -483,7 +483,7 @@ export function initMenu(opts = {}) {
     if (ok) {
       delete btnResume.dataset.nosave;
       btnResume.disabled = false;
-      btnResume.removeAttribute('aria-disabled');
+      btnResume.setAttribute('aria-disabled', 'false');
       if (resumeNote) resumeNote.hidden = true;
 
       /* dòng ghi chú ngày và giờ lưu, để người chơi biết mình tiếp tục
@@ -507,9 +507,8 @@ export function initMenu(opts = {}) {
       }
     } else {
       btnResume.dataset.nosave = '1';
-      /* Không dùng disabled: nút mờ vẫn cần đọc được và cần nói rõ vì
-         sao, nên giữ nó bấm được và chỉ chặn ở handler. */
-      btnResume.disabled = false;
+      btnResume.disabled = true;
+      btnResume.setAttribute('aria-disabled', 'true');
       if (resumeNote) {
         resumeNote.textContent = s('noSave');
         resumeNote.hidden = false;
@@ -660,9 +659,85 @@ export function initMenu(opts = {}) {
   paintTagline();
   refreshSave();
 
+  /* Thanh tiện ích góc trên trái: mở nhanh Bộ sưu tập Kết thúc (G) và Phím tắt (?). */
+  const bootEl = document.getElementById('boot');
+  let utilsEl = bootEl ? bootEl.querySelector('.menu-utils') : null;
+  if (bootEl && !utilsEl) {
+    utilsEl = document.createElement('div');
+    utilsEl.className = 'menu-utils';
+    utilsEl.innerHTML = `
+      <button type="button" class="menu-util-btn" data-util="daily">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <circle cx="8" cy="8" r="5.5"/><path d="M8 4.8v3.4l2.2 1.4"/>
+        </svg>
+        <span class="menu-util-txt"></span>
+        <kbd class="menu-util-kbd">D</kbd>
+      </button>
+      <button type="button" class="menu-util-btn" data-util="endings">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/>
+          <rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/>
+        </svg>
+        <span class="menu-util-txt"></span>
+        <kbd class="menu-util-kbd">G</kbd>
+      </button>
+      <button type="button" class="menu-util-btn" data-util="help">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <circle cx="8" cy="8" r="6"/><path d="M6.3 6.2a1.8 1.8 0 0 1 3.4.6c0 1.2-1.7 1.5-1.7 2.5"/>
+          <circle cx="8" cy="11.8" r=".7" fill="currentColor" stroke="none"/>
+        </svg>
+        <span class="menu-util-txt menu-util-hide-sm"></span>
+        <kbd class="menu-util-kbd">?</kbd>
+      </button>`;
+    bootEl.appendChild(utilsEl);
+    utilsEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('.menu-util-btn');
+      if (!btn || busy) return;
+      playClick();
+      if (btn.dataset.util === 'daily') {
+        if (typeof window.__smdgOpenDaily === 'function') window.__smdgOpenDaily();
+        else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', bubbles: true }));
+        return;
+      }
+      const key = btn.dataset.util === 'endings' ? 'g' : '?';
+      document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    });
+  }
+
+  function paintUtils() {
+    if (!utilsEl) return;
+    const isEn = getLang() === 'en';
+    let count = 0;
+    try {
+      const raw = JSON.parse(localStorage.getItem('smdg.endings') || '[]');
+      if (Array.isArray(raw)) count = raw.length;
+    } catch { count = 0; }
+    const dailyBtn = utilsEl.querySelector('[data-util="daily"]');
+    const endBtn = utilsEl.querySelector('[data-util="endings"]');
+    const helpBtn = utilsEl.querySelector('[data-util="help"]');
+    if (dailyBtn) {
+      const txt = dailyBtn.querySelector('.menu-util-txt');
+      if (txt) txt.textContent = isEn ? 'Daily' : 'Thử thách';
+      dailyBtn.setAttribute('aria-label', isEn ? 'Daily Mission Challenge [D]' : 'Thử thách ngày [D]');
+    }
+    if (endBtn) {
+      const txt = endBtn.querySelector('.menu-util-txt');
+      if (txt) txt.textContent = (isEn ? 'Endings' : 'Kết thúc') + ` ${count}/9`;
+      endBtn.setAttribute('aria-label', isEn ? `Endings Gallery (${count}/9) [G]` : `Bộ sưu tập Kết thúc (${count}/9) [G]`);
+    }
+    if (helpBtn) {
+      const txt = helpBtn.querySelector('.menu-util-txt');
+      if (txt) txt.textContent = isEn ? 'Keys' : 'Phím tắt';
+      helpBtn.setAttribute('aria-label', isEn ? 'Keyboard Shortcuts [?]' : 'Phím tắt điều khiển [?]');
+    }
+  }
+  paintUtils();
+  window.addEventListener('focus', paintUtils);
+
   const offLang = onLangChange(() => {
     paintLang();
     paintTagline();
+    paintUtils();
     if (langBox) langBox.setAttribute('aria-label', s('langGroup'));
     refreshSave();
     /* nút đang tải thì giữ chữ "đang tải" theo ngôn ngữ mới */

@@ -1,0 +1,187 @@
+/* ============================================================
+   juice.css
+   Lớp phản hồi xúc giác (Game Juice):
+     - Thông báo NASA telemetry pill (showToast)
+     - Rung màn hình nhẹ (triggerShake)
+     - Hiệu ứng mở bảng mượt cho modal/panel
+   Dùng hoàn toàn token từ tokens.css, tôn trọng motion-off
+   và prefers-reduced-motion, mọi cỡ chữ >= 12px.
+   ============================================================ */
+
+/* ---------- Khung thông báo telemetry ---------- */
+
+.juice-toast-stack {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--st-gap-xs, 8px);
+  width: min(440px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+.juice-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 9px 15px;
+  background: var(--bg-panel, #111721);
+  border: 1px solid var(--line-strong, #35455a);
+  border-left: 3px solid var(--cyan, #4fb8c9);
+  border-radius: var(--st-radius-lg, 6px);
+  color: var(--tx-bright, #eaf1f8);
+  font-family: var(--st-font-body, system-ui, sans-serif);
+  font-size: var(--st-size-label, 13px);
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+  animation: juice-toast-in 180ms var(--st-ease-out, cubic-bezier(.22, .61, .36, 1)) both;
+}
+
+.juice-toast-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cyan, #4fb8c9);
+}
+
+.juice-toast-msg {
+  font-size: max(12px, var(--st-size-label, 13px));
+  color: var(--tx-bright, #eaf1f8);
+  word-break: break-word;
+}
+
+.juice-toast--info {
+  border-left-color: var(--cyan, #4fb8c9);
+}
+.juice-toast--info .juice-toast-dot {
+  background: var(--cyan, #4fb8c9);
+}
+
+.juice-toast--ok {
+  border-left-color: var(--ok, #6fbf8a);
+}
+.juice-toast--ok .juice-toast-dot {
+  background: var(--ok, #6fbf8a);
+}
+
+.juice-toast--warn {
+  border-left-color: var(--warn, #e8c05a);
+}
+.juice-toast--warn .juice-toast-dot {
+  background: var(--warn, #e8c05a);
+}
+
+.juice-toast--fail {
+  border-left-color: var(--fail, #d9694f);
+}
+.juice-toast--fail .juice-toast-dot {
+  background: var(--fail, #d9694f);
+}
+
+.juice-toast.is-leaving {
+  animation: juice-toast-out 180ms var(--st-ease-in-out, ease) forwards;
+}
+
+@keyframes juice-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes juice-toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+}
+
+/* ---------- Rung màn hình nhẹ ---------- */
+
+body.juice-shake-sm {
+  animation: juice-shake-sm 180ms linear both;
+}
+
+body.juice-shake-md {
+  animation: juice-shake-md 280ms linear both;
+}
+
+@keyframes juice-shake-sm {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20%      { transform: translate3d(-2px, 1px, 0); }
+  45%      { transform: translate3d(2px, -1px, 0); }
+  70%      { transform: translate3d(-1px, 1px, 0); }
+  88%      { transform: translate3d(1px, 0, 0); }
+}
+
+@keyframes juice-shake-md {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  15%      { transform: translate3d(-4px, 2px, 0); }
+  32%      { transform: translate3d(4px, -2px, 0); }
+  50%      { transform: translate3d(-3px, -1px, 0); }
+  68%      { transform: translate3d(3px, 2px, 0); }
+  84%      { transform: translate3d(-1px, 1px, 0); }
+}
+
+/* ---------- Hiệu ứng mở bảng mượt cho modal ---------- */
+
+@keyframes juice-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.settings-panel,
+.ach-dialog,
+.kb-panel,
+.daily-panel {
+  animation: juice-modal-in 160ms var(--st-ease-out, cubic-bezier(.22, .61, .36, 1)) both;
+}
+
+/* ---------- Tôn trọng chế độ giảm chuyển động ---------- */
+
+html.motion-off .juice-toast,
+html.motion-off .juice-toast.is-leaving,
+html.motion-off body.juice-shake-sm,
+html.motion-off body.juice-shake-md,
+html.motion-off .settings-panel,
+html.motion-off .ach-dialog,
+html.motion-off .kb-panel,
+html.motion-off .daily-panel {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .juice-toast,
+  .juice-toast.is-leaving,
+  body.juice-shake-sm,
+  body.juice-shake-md,
+  .settings-panel,
+  .ach-dialog,
+  .kb-panel,
+  .daily-panel {
+    animation: none !important;
+  }
+}

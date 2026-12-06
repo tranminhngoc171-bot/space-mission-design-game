@@ -19,7 +19,7 @@
      find where the ship currently sits.
    - Song ngữ VI + EN, không dấu gạch dài.
      Bilingual VI + EN, no em dashes.
-   - Màu lấy từ ../src/css/tokens.css qua css-assembly-ui.css.
+   - Màu lấy từ ../css/tokens.css qua css-assembly-ui.css.
      Colors come from tokens through css-assembly-ui.css.
    ============================================================ */
 
@@ -31,7 +31,7 @@ const CSS_ID = 'asm-ui-css';
 
 /* ============================================================
    1. CHUỖI HIỂN THỊ / STRINGS
-   Mỗi chuỗi giữ riêng trong file này, không sửa ../src/i18n.js vì
+   Mỗi chuỗi giữ riêng trong file này, không sửa src/i18n.js vì
    các mô đun khác đang chạy song song trên cùng cây tệp.
    Every string lives here. src/i18n.js is off limits: sibling
    modules are editing it at the same time.
@@ -275,35 +275,67 @@ export function mountAssemblyUi({ container, engine, onOpenGroup } = {}) {
 
   const host = container || document.body;
 
-  /* Lớp phủ bám theo khung chứa. Khung chứa phải là gốc định vị,
-     nếu không lớp phủ sẽ trôi lên tận phần tử cha gần nhất có
-     position. Chỉ đặt khi khung chưa tự định vị.
-     The overlay is positioned against its container, so the
-     container has to be the containing block. Only touch it when it
-     does not position itself already. */
+  const cml3Root = host.querySelector('.cml3-root');
+  const cml3Grid = cml3Root ? cml3Root.querySelector('.cml3-grid') : null;
+  const cml3Parts = cml3Root ? cml3Root.querySelector('.cml3-parts') : null;
+  const cml3Stage = cml3Root ? cml3Root.querySelector('.cml3-stage') : null;
+  const cml3Canvas = cml3Root ? cml3Root.querySelector('.cml3-stage-canvas') : null;
+  const cml3Gauges = cml3Root ? cml3Root.querySelector('.cml3-gauges') : null;
+  const isDocked = Boolean(cml3Root && cml3Parts && cml3Stage && cml3Gauges);
+
+  const mountTarget = isDocked ? cml3Root : host;
   if (typeof window !== 'undefined' && window.getComputedStyle) {
-    const pos = window.getComputedStyle(host).position;
-    if (pos === 'static') host.style.position = 'relative';
+    const pos = window.getComputedStyle(mountTarget).position;
+    if (pos === 'static') mountTarget.style.position = 'relative';
   }
+  if (cml3Root && isDocked) cml3Root.classList.add('has-asm-ui');
 
   const root = document.createElement('div');
-  root.className = 'asm-ui';
+  root.className = isDocked ? 'asm-ui is-docked' : 'asm-ui';
   root.setAttribute('data-assembly-ui', '');
   root.innerHTML = SHELL;
-  host.appendChild(root);
+  mountTarget.appendChild(root);
 
-  const q = (s) => root.querySelector(s);
-  const qa = (s) => Array.from(root.querySelectorAll(s));
+  const q = (s) => (isDocked ? mountTarget : root).querySelector(s) || root.querySelector(s);
+  const qa = (s) => Array.from((isDocked ? mountTarget : root).querySelectorAll(s));
 
-  const svg = q('.asm-leader');
-  const summary = q('.asm-summary');
-  const survBox = q('.asm-survive');
-  const survText = q('.asm-survive p');
-  const survMark = q('.asm-survive-mark');
-  const crewSols = q('.asm-crew-sols');
-  const crewBarFill = q('.asm-crew-bar i');
-  const crewBox = q('.asm-crew');
-  const nextBtn = q('.asm-next');
+  const svg = root.querySelector('.asm-leader');
+  const summary = root.querySelector('.asm-summary');
+  const survBox = root.querySelector('.asm-survive');
+  const survText = root.querySelector('.asm-survive p');
+  const survMark = root.querySelector('.asm-survive-mark');
+  const crewSols = root.querySelector('.asm-crew-sols');
+  const crewBarFill = root.querySelector('.asm-crew-bar i');
+  const crewBox = root.querySelector('.asm-crew');
+  const nextBtn = root.querySelector('.asm-next');
+
+  let nextBar = null;
+  let calloutDock = null;
+
+  if (isDocked) {
+    /* Dock summary at top of right column (above gauges head) */
+    summary.classList.add('is-docked');
+    cml3Gauges.prepend(summary);
+
+    /* Dock crew counter at top of left column (desktop) */
+    crewBox.classList.add('is-docked');
+    cml3Parts.prepend(crewBox);
+
+    /* Dock callouts bar in center stage (used on compact <= 960px) */
+    calloutDock = document.createElement('div');
+    calloutDock.className = 'asm-callout-dock';
+    if (cml3Canvas && cml3Canvas.nextSibling) {
+      cml3Stage.insertBefore(calloutDock, cml3Canvas.nextSibling);
+    } else {
+      cml3Stage.appendChild(calloutDock);
+    }
+
+    /* Dock NEXT button in dedicated footer bar at bottom of center stage */
+    nextBar = document.createElement('div');
+    nextBar.className = 'asm-next-bar';
+    nextBar.appendChild(nextBtn);
+    cml3Stage.appendChild(nextBar);
+  }
 
   /* --- dựng sáu nút chỉ dẫn một lần, sau đó chỉ cập nhật --- */
 
@@ -369,8 +401,40 @@ export function mountAssemblyUi({ container, engine, onOpenGroup } = {}) {
     const R = root.getBoundingClientRect();
     if (!R.width || !R.height) return;
 
-    const compact = R.width < 900;
+    const vw = typeof window !== 'undefined' && window.innerWidth ? window.innerWidth : R.width;
+    const compact = vw <= 960 || R.width <= 960;
     root.classList.toggle('is-compact', compact);
+
+    if (isDocked) {
+      if (compact) {
+        if (cml3Grid && crewBox.parentNode !== cml3Root) {
+          cml3Root.insertBefore(crewBox, cml3Grid);
+        }
+        if (calloutDock) {
+          calloutDock.classList.add('is-active');
+          nodes.forEach((n) => {
+            if (n.wrap.parentNode !== calloutDock) calloutDock.appendChild(n.wrap);
+            n.wrap.style.left = '';
+            n.wrap.style.right = '';
+            n.wrap.style.top = '';
+            n.wrap.style.transform = '';
+            n.path.setAttribute('d', '');
+            n.dot.setAttribute('r', '0');
+          });
+        }
+        return;
+      }
+
+      if (crewBox.parentNode !== cml3Parts) {
+        cml3Parts.prepend(crewBox);
+      }
+      if (calloutDock) {
+        calloutDock.classList.remove('is-active');
+        nodes.forEach((n) => {
+          if (n.wrap.parentNode !== root) root.appendChild(n.wrap);
+        });
+      }
+    }
 
     const shipEl = findShip();
     let sx, sy, sw, sh;
@@ -398,10 +462,10 @@ export function mountAssemblyUi({ container, engine, onOpenGroup } = {}) {
     /* Chỗ mà nhãn chữ chiếm bên ngoài nút. Cột trái đẩy nhãn sang trái,
        cột phải đẩy sang phải, nên khi canh nút phải trừ (hoặc cộng) đúng
        khoảng này, nếu không nhãn tràn ra ngoài sân khấu và đè lên cột
-       thẻ linh kiện. Đo từ .asm-label: max-width 96px, gap 9px.
+       thẻ linh kiện. Đo từ .asm-label: max-width 112px, gap 9px.
        The label sits outside the node, so the clamp has to reserve its
        width or the text spills over the parts column. */
-    const LABEL_W = 96 + 9;
+    const LABEL_W = 112 + 9;
     const COL_W = NODE + LABEL_W;
 
     /* Cột nút phải nằm trong sân khấu vẽ tàu, không trôi ra đè lên
@@ -576,12 +640,25 @@ export function mountAssemblyUi({ container, engine, onOpenGroup } = {}) {
     const mass = Number(totals.massKg) || 0;
     const days = Number(totals.daysToArrival) || 0;
     const cost = Number(totals.costMusd) || 0;
+    const budgetCap = Number.isFinite(Number(totals.budgetMusd)) && Number(totals.budgetMusd) > 0
+      ? Number(totals.budgetMusd)
+      : 3120;
+    const budgetRem = Number.isFinite(Number(totals.budgetRemainingMusd))
+      ? Number(totals.budgetRemainingMusd)
+      : (budgetCap - cost);
     const dv = Number(totals.deltaVAvailableMs) || 0;
     const dvNeed = Number(totals.deltaVNeededMs) || 6650;
 
     setValue('mass', q('[data-v="mass"]'), fmt(mass, 0) + ' ' + T('unitKg'));
     setValue('days', q('[data-v="days"]'), fmt(days, 1) + ' ' + T('unitDays'));
-    setValue('cost', q('[data-v="cost"]'), fmt(cost, 0) + ' ' + T('unitMusd'));
+    const budgetEl = q('[data-v="cost"]');
+    setValue('cost', budgetEl, fmt(budgetRem, 0) + ' ' + T('unitMusd'));
+    if (budgetEl) {
+      const bgStatus = (state && state.gauges && state.gauges.budget && state.gauges.budget.status)
+        || (budgetRem < 0 ? 'fail' : (budgetCap > 0 && (budgetRem / budgetCap) * 100 < 4 ? 'warn' : 'ok'));
+      budgetEl.style.color = bgStatus === 'fail' ? 'var(--fail)' : bgStatus === 'warn' ? 'var(--warn)' : 'var(--ok)';
+      budgetEl.dataset.status = bgStatus;
+    }
     setValue('dv', q('[data-v="dv"]'), fmt(dv, 0) + ' / ' + fmt(dvNeed, 0) + ' ' + T('unitMs'));
 
     /* Dòng cảnh báo sinh tồn: so chuyến bay với số sol đồng đội còn
@@ -812,6 +889,13 @@ export function mountAssemblyUi({ container, engine, onOpenGroup } = {}) {
       if (ro) ro.disconnect();
       window.removeEventListener('resize', onViewport);
       window.removeEventListener('scroll', onViewport, true);
+      if (isDocked) {
+        if (crewBox) crewBox.remove();
+        if (summary) summary.remove();
+        if (nextBar) nextBar.remove();
+        if (calloutDock) calloutDock.remove();
+        if (cml3Root) cml3Root.classList.remove('has-asm-ui');
+      }
       root.remove();
       if (mounted === handle) mounted = null;
     },

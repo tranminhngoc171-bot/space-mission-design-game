@@ -11,9 +11,9 @@
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(4, 6, 9, .78);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(4, 6, 9, .84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
   /* Phải khai báo opacity nền tảng, KHÔNG chỉ dựa vào keyframe.
      Vì sao: animation dùng fill-mode both (hoặc forwards) giữ nguyên
      keyframe "from" là opacity 0 cho tới khi animation chạy xong nhịp
@@ -54,10 +54,10 @@
   max-height: min(92dvh, calc(100dvh - 40px), 720px);
   display: flex;
   flex-direction: column;
-  background-color: var(--bg-panel);
+  background: linear-gradient(168deg, var(--bg-raise) 0%, var(--bg-panel) 48%, var(--bg-deep) 100%);
   border: 1px solid var(--line-strong);
-  border-radius: var(--st-radius);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, .7);
+  border-radius: var(--st-radius-lg);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .72), inset 0 1px 0 rgba(255, 255, 255, .05);
   animation: set-rise 220ms var(--st-ease-out) forwards;
   overflow: hidden;
   /* neo để lớp mờ đáy bám vào panel, không bám vào thân cuộn */
@@ -104,9 +104,11 @@
 }
 .settings-head h2 {
   margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--amber);
   font-family: var(--st-font-display);
-  font-size: 1.02rem;
-  font-weight: 500;
+  font-size: 1.05rem;
+  font-weight: 600;
   letter-spacing: .16em;
   text-transform: uppercase;
   color: var(--tx-bright);
@@ -119,14 +121,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: var(--st-radius);
-  background: transparent;
+  background: var(--bg-inset);
   color: var(--tx-soft);
   cursor: pointer;
-  transition: color var(--st-dur-move), border-color var(--st-dur-move);
+  transition: color var(--st-dur-move), border-color var(--st-dur-move),
+              background-color var(--st-dur-move);
 }
-.settings-close:hover { color: var(--tx-bright); border-color: var(--line-strong); }
+.settings-close:hover,
+.settings-close:focus-visible {
+  color: var(--amber);
+  border-color: var(--amber);
+  outline: none;
+}
 
 /* ---------- thân bảng ---------- */
 
@@ -145,7 +153,8 @@
 .settings-group { margin-top: 18px; }
 .settings-group h3 {
   margin: 0 0 10px;
-  padding-bottom: 7px;
+  padding: 2px 0 7px 10px;
+  border-left: 2px solid var(--cyan);
   border-bottom: 1px solid var(--line-hair);
   font-family: var(--st-font-mono);
   font-size: var(--st-size-label);
@@ -160,8 +169,15 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 11px 0;
+  padding: 11px 10px;
+  margin: 0 -10px;
+  border-radius: var(--st-radius);
   border-bottom: 1px solid rgba(38, 49, 63, .45);
+  transition: background-color var(--st-dur-fast) ease;
+}
+.settings-row:hover,
+.settings-row:focus-within {
+  background-color: color-mix(in srgb, var(--bg-raise) 55%, transparent);
 }
 .settings-row:last-child { border-bottom: 0; }
 
@@ -176,7 +192,7 @@
   min-width: 0;
 }
 .settings-label small {
-  font-size: .78rem;
+  font-size: max(12px, .78rem);
   color: var(--tx-dim);
   line-height: 1.55;
   max-width: 38ch;
@@ -220,6 +236,64 @@
 
 html.motion-off .settings-report-link { transition: none; }
 
+/* ---------- nút phụ (.ghost-btn) & trạng thái vô hiệu hoá ---------- */
+.settings-panel .ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--st-radius);
+  background: var(--bg-raise);
+  color: var(--tx);
+  font-family: var(--st-font-body);
+  font-size: .85rem;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--st-dur-fast), border-color var(--st-dur-fast),
+              background var(--st-dur-fast);
+}
+
+.settings-panel .ghost-btn:hover:not(:disabled) {
+  color: var(--tx-bright);
+  border-color: var(--amber-dim);
+  background: color-mix(in srgb, var(--amber) 8%, var(--bg-raise));
+}
+
+.settings-panel .ghost-btn:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.settings-panel .ghost-btn:disabled {
+  color: var(--tx-soft);
+  border-color: var(--line);
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+.settings-panel .save-btn.is-danger:disabled,
+.settings-panel .danger:disabled {
+  color: var(--tx-soft);
+  border-color: var(--line);
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.settings-panel .save-btn.is-danger:disabled:hover {
+  color: var(--tx-soft);
+  background-color: var(--bg-inset);
+  border-color: var(--line);
+}
+
+html.motion-off .settings-panel .ghost-btn { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .settings-panel .ghost-btn { transition: none; }
+}
+
 /* ---------- công tắc ---------- */
 
 .switch {
@@ -258,13 +332,41 @@ html.motion-off .settings-report-link { transition: none; }
 
 /* ---------- thanh trượt ---------- */
 
+.range-wrap {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+
+.range-val {
+  flex: 0 0 auto;
+  min-width: 44px;
+  text-align: right;
+  font-family: var(--st-font-mono);
+  font-size: var(--st-size-cap);
+  color: var(--amber);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-panel .save-meta[hidden] {
+  display: none !important;
+}
+
 .range {
   appearance: none;
   -webkit-appearance: none;
+  flex: 1 1 auto;
   width: 100%;
-  height: 3px;
+  height: 4px;
   border-radius: 999px;
-  background-color: var(--line);
+  background: linear-gradient(
+    to right,
+    var(--amber) 0%,
+    var(--amber) var(--range-pct, 50%),
+    var(--line) var(--range-pct, 50%),
+    var(--line) 100%
+  );
   cursor: pointer;
 }
 .range::-webkit-slider-thumb {
@@ -304,7 +406,7 @@ html.motion-off .settings-report-link { transition: none; }
   border-right: 1px solid var(--line);
   background: transparent;
   font-family: var(--st-font-display);
-  font-size: .76rem;
+  font-size: max(12px, .78rem);
   letter-spacing: .1em;
   text-transform: uppercase;
   color: var(--tx-dim);
@@ -328,7 +430,7 @@ html.motion-off .settings-report-link { transition: none; }
   border-radius: var(--st-radius);
   background: transparent;
   font-family: var(--st-font-display);
-  font-size: .76rem;
+  font-size: max(12px, .78rem);
   letter-spacing: .1em;
   text-transform: uppercase;
   color: var(--fail);
@@ -346,8 +448,8 @@ html.motion-off .settings-report-link { transition: none; }
 
 .settings-btn {
   position: fixed;
-  top: 18px;
-  right: 18px;
+  top: 20px;
+  right: 20px;
   z-index: 250;
   /* 44x44 là mức tối thiểu cho vùng bấm trên cảm ứng. Nút nhìn nhỏ
      hơn nhờ icon 17px bên trong, nhưng vùng bấm vẫn đủ lớn. */
@@ -422,6 +524,39 @@ html.motion-off .art-breathe {
 }
 html.motion-off .story-screen.is-fading .story-body {
   transition-duration: .01ms;
+}
+html.motion-off .settings-panel,
+html.motion-off .settings-panel::after,
+html.motion-off .settings-row,
+html.motion-off .settings-close,
+html.motion-off .switch,
+html.motion-off .switch::after,
+html.motion-off .segmented button,
+html.motion-off .danger,
+html.motion-off .settings-btn {
+  animation: none;
+  transition: none;
+}
+html.motion-off .settings-btn:hover {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-panel,
+  .settings-panel::after,
+  .settings-row,
+  .settings-close,
+  .switch,
+  .switch::after,
+  .segmented button,
+  .danger,
+  .settings-btn {
+    animation: none;
+    transition: none;
+  }
+  .settings-btn:hover {
+    transform: none;
+  }
 }
 
 /* chất lượng thấp: bỏ hiệu ứng nặng, giữ mọi thứ đọc được */

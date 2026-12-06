@@ -12,7 +12,7 @@
    ============================================================ */
 
 import { createClock } from './game-time.js';
-import { createStats } from './hab-stats.js';
+import { createStats, BALANCE } from './hab-stats.js';
 import { createHud } from './hud.js';
 import { createCompactHud } from './hud-compact.js';
 import { createBaseScene, pickCharState } from './base-scene.js';
@@ -21,6 +21,7 @@ import { t, onLangChange, getLang } from './i18n.js';
 import { getSettings } from './settings.js';
 import { openSettings } from './settings-ui.js';
 import { playClick } from './audio.js';
+import { playOneShotSfx } from './audio-sfx.js';
 import { playMemory } from './memories.js';
 import {
   loadQuest, tickQuest, markExcavated, canOpenRepair,
@@ -29,7 +30,7 @@ import {
 import { openRepairBay, isAllRepaired, repairedCount, REPAIR_PARTS } from './repair.js';
 import { openBeaconScene } from './beacon.js';
 import {
-  applySave, loadGame, hasSave, saveGame, getSaveInfo, clockFromStats,
+  applySave, loadGame, hasSave, saveGame, saveNow, getSaveInfo, clockFromStats,
   takePendingClock, initSaveWatchers, bindClockAutoSave, showSaveChip,
   clearSave,
 } from './save-game.js';
@@ -175,6 +176,46 @@ const ICONS = {
   </svg>`,
 };
 
+
+/* Thoại liên lạc và ghi chép buổi tối (19:00 tới 21:00, vài Sol một lần)
+   để khoang Hab có nhịp sống trong lúc cầm cự và chờ tàu giải cứu. */
+const EVENING_CHATTER_EARLY = [
+  {
+    vi: '19:30 · Máy thu UHF quét qua dải tần trống: chỉ có tiếng gió quệt lên vỏ khoang và nhịp quạt lọc CO2 đều đặn.',
+    en: '19:30 · The UHF receiver sweeps an empty band: only wind brushing the hull and the steady CO2 scrubber fan.',
+  },
+  {
+    vi: '20:00 · Nhiệt độ ngoài vỏ trạm tụt nhanh dưới âm 60 độ C, khung hợp kim khẽ răng rắc khi co nhiệt lúc chạng vạng.',
+    en: '20:00 · Exterior hull temperature plunges below minus 60 C; the alloy frame clicks softly as evening chill sets in.',
+  },
+  {
+    vi: '19:45 · Chạng vạng trên đồng bằng đỏ tắt rất nhanh. Đèn hành lang chuyển sang chế độ tiết kiệm điện ban đêm.',
+    en: '19:45 · Dusk fades fast across the red plain. Corridor strips dim into night power-saving mode.',
+  },
+  {
+    vi: '20:15 · Ghi chép ca tối: kiểm tra van khóa khí lần cuối trong ngày, áp suất khoang vẫn giữ nhịp ổn định.',
+    en: '20:15 · Evening watch: final check on the airlock seals for the Sol, cabin pressure holding steady.',
+  },
+];
+
+const EVENING_CHATTER_WAIT = [
+  {
+    vi: '19:40 · Kênh trực canh DSN vừa bắt được chuỗi xung đồng bộ ngắn từ Trái Đất: đường truyền giải cứu vẫn khóa mục tiêu.',
+    en: '19:40 · DSN watch channel caught a brief sync burst from Earth: the rescue telemetry link remains locked on.',
+  },
+  {
+    vi: '20:10 · Vệ tinh MRO bay ngang chân trời phía bắc, đèn báo chuyển tiếp nháy xanh ba nhịp rồi chìm vào bóng tối.',
+    en: '20:10 · MRO passes low over the northern horizon; the relay lamp blinks green three times before slipping into shadow.',
+  },
+  {
+    vi: '19:50 · Ghi chép ca tối: pha một cốc nước ấm, nhìn đồng hồ đếm Sol và nghe máy sưởi giữ ấm cả căn cứ.',
+    en: '19:50 · Evening log: warming a ration cup, watching the Sol counter, listening to the heater hold the Hab together.',
+  },
+  {
+    vi: '20:20 · Bản tin tự động từ Houston gửi qua gói băng hẹp: quỹ đạo tàu cứu hộ vẫn bám sát cửa sổ tiếp cận.',
+    en: '20:20 · Narrowband automated ping from Houston: rescue craft trajectory remains nominal inside the approach corridor.',
+  },
+];
 
 /* Ảnh icon thật do model sinh ra, đã xử lý qua scripts/process-assets.py.
    Dùng ảnh trước, thiếu thì mới rơi về SVG vẽ tay bên dưới. */
@@ -449,7 +490,7 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
   /* ---------- hành vi từng nút ---------- */
 
   let toastTimer = null;
-  function showToast(msg) {
+  function showToast(msg, holdMs = 2400) {
     toast.textContent = msg;
     toast.hidden = false;
     toast.classList.add('is-visible');
@@ -457,7 +498,7 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
     toastTimer = setTimeout(() => {
       toast.classList.remove('is-visible');
       setTimeout(() => { toast.hidden = true; }, 250);
-    }, 2400);
+    }, holdMs);
   }
 
   let sleeping = false;
@@ -514,11 +555,14 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
     idleTimer = null;
   }
 
+  let radioHintShown = false;
+
   function onAction(id) {
     playClick();
-    /* Ghi nhận đã mở trạm nào, cho checklist mục tiêu trong nhật ký.
-       Hàm tự lọc: chỉ các trạm có mục tiêu tương ứng mới được ghi. */
-    try { recordMissionAction(id); } catch (err) { /* không chặn game */ }
+    if (id === 'lifesupport') {
+      openLifeSupport();
+      return;
+    }
     if (id === 'farm') {
       /* Nông trại chỉ mở khi đã đủ điều kiện. Nếu chưa đủ thì nói rõ
          thiếu gì, đừng chỉ nói "chưa mở" chung chung. */
@@ -532,8 +576,9 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
         showToast(t('base.farm.locked') + ' ' + need.join(', '));
         return;
       }
+      try { recordMissionAction('farm'); } catch (err) { /* không chặn game */ }
       setScene(sceneEl, sceneCap, 'farm');
-    openFarmScreen();
+      openFarmScreen();
       return;
     }
     if (id === 'explore') {
@@ -581,14 +626,21 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
          câu khác nhau cho hai mốc. */
       if (!canOpenRepair(quest)) {
         const day = clock.state().day;
-        showToast(day < PROBE_NOTICE_DAY
-          ? t('base.radio.locked')
-          : t('probe.need'));
+        if (day < PROBE_NOTICE_DAY) {
+          const msg = !radioHintShown
+            ? t('base.radio.locked') + ' ' + t('base.radio.day15Hint')
+            : t('base.radio.locked');
+          radioHintShown = true;
+          showToast(msg);
+        } else {
+          showToast(t('probe.need'));
+        }
         return;
       }
       if (!isAllRepaired()) {
         openRepairBay({
           stats,
+          clock,
           onDone: () => {
             /* Sửa xong ba món thì mới vào màn phát tín hiệu. */
             showToast(t('repair.done'));
@@ -621,10 +673,9 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
       return;
     }
     if (id === 'save') {
-      /* Lưu tay: ghi rồi hiện chip. Hàm hiện chip nằm trong
-         save-game.js để mọi nơi gọi lưu đều báo cùng một kiểu. */
-      const ok = saveGame({ reason: 'manual' });
-      showSaveChip({ ok, day: clock.state().day });
+      /* Lưu tay: ghi chỉ số trước rồi ghi bản lưu tổng và hiện chip. */
+      stats.save();
+      saveNow({ reason: 'manual', day: clock.state().day });
       return;
     }
     if (id === 'comms') {
@@ -633,6 +684,7 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
          thông do index.html lo, ở đây chỉ phát tín hiệu: base.js không
          import comms.js để tránh hai màn phụ thuộc vòng vào nhau. */
       try { localStorage.removeItem('smdg.stage1Done'); } catch (e) { /* chế độ riêng tư chặn ghi */ }
+      try { recordMissionAction('comms'); } catch (err) { /* không chặn game */ }
       window.dispatchEvent(new CustomEvent('smdg:comms-replay'));
       return;
     }
@@ -681,6 +733,7 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
 
   function openFarmScreen() {
     if (!bag.hidden) closeBag();
+    closeLifeSupport();
     if (childScreen) return;
     closeChild(() => {
       import('./farm.js').then((mod) => {
@@ -711,6 +764,7 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
   function openCraftScreen() {
     /* đóng túi đồ nếu đang mở, vì cả hai đều là lớp phủ toàn màn */
     if (!bag.hidden) closeBag();
+    closeLifeSupport();
     if (childScreen) return;
     closeChild(() => {
       import('./craft.js').then((mod) => {
@@ -726,6 +780,7 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
 
   function openRadioScreen() {
     if (!bag.hidden) closeBag();
+    closeLifeSupport();
     if (childScreen) return;
     closeChild(() => {
       import('./radio.js').then((mod) => {
@@ -739,30 +794,24 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
     });
   }
 
-  /* Màn viễn thông ba bước của Giai đoạn 1 (comms.js) là màn PHÁT tín
-     hiệu thật. Trước đây base.js gọi openRadioScreen() ở đây, mà
-     radio.js chỉ là khung chat gọi về nhà: nó không ghi smdg.stage1Done,
-     nên sửa xong ba món là ngõ cụt, nút Thiết kế tàu cứu hộ khoá vĩnh
-     viễn và cả Giai đoạn 1 không có lối ra.
-
-     Bảng viễn thông do index.html dựng (nó giữ openStage1 và biết phải
-     mở scene Trái Đất nhận tin sau khi phát xong), nên ở đây chỉ phát
-     sự kiện. index.html đã nghe smdg:comms-replay cho đúng việc này;
-     dùng lại đúng đường đó thay vì tự dựng một bản sao. */
   function openTransmitConsole() {
     if (!bag.hidden) closeBag();
+    closeLifeSupport();
     closeChild();
+    try { recordMissionAction('comms'); } catch (err) { /* không chặn game */ }
     window.dispatchEvent(new CustomEvent('smdg:comms-replay'));
   }
 
   function openExploreScreen() {
     if (!bag.hidden) closeBag();
+    closeLifeSupport();
     if (childScreen) return;
     closeChild(() => {
       import('./explore.js').then((mod) => {
         childScreen = mod.openExplore({
           container: el,
           clock,
+          stats,
           playerName,
           onClose: () => closeChild(),
           onFind: ({ id, name, qty, quest: isQuest }) => {
@@ -791,6 +840,245 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
     });
   }
 
+  /* ---------- bảng Hệ thống sống (Life Support) ---------- */
+
+  let lifeSupportModal = null;
+  let offLifeSupportStats = null;
+  let offLifeSupportLang = null;
+
+  function ensureLifeSupportCss() {
+    if (document.getElementById('base-ls-css')) return;
+    const style = document.createElement('style');
+    style.id = 'base-ls-css';
+    style.textContent = `
+      .base-ls .base-note-panel { width: min(560px, 100%); border-left-color: var(--cyan); overflow: hidden; }
+      .base-ls-hero { position: relative; margin: -4px 0 12px; height: clamp(114px, 16vh, 146px); border-radius: var(--st-radius-lg); border: 1px solid var(--line-strong); overflow: hidden; background: var(--bg-inset); }
+      .base-ls-hero img { width: 100%; height: 100%; object-fit: cover; object-position: center 45%; display: block; }
+      .base-ls-hero::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6,10,16,.14) 0%, rgba(8,12,20,.65) 60%, rgba(10,15,24,.94) 100%); pointer-events: none; }
+      .base-ls-sub { position: absolute; inset: auto 12px 10px 12px; z-index: 1; margin: 0; font-size: var(--st-size-cap, 12.8px); line-height: 1.45; color: var(--tx-bright); text-shadow: 0 1px 6px rgba(0,0,0,.9); }
+      .base-ls-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+      @media (max-width: 520px) { .base-ls-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      .base-ls-bar { display: block; width: 100%; height: 4px; margin-top: 6px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; }
+      .base-ls-fill { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--cyan); transition: width .22s ease, background-color .22s ease; }
+      .sleep-confirm-cell.is-warn .base-ls-fill { background: var(--amber); }
+      .sleep-confirm-cell.is-danger .base-ls-fill { background: var(--fail); }
+      .base-ls-storm { margin: 12px 0 0; padding: 9px 12px; border-radius: var(--st-radius); border: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--bg-inset)); color: var(--warn); font-size: var(--st-size-cap, 12.8px); line-height: 1.45; }
+      .base-ls-rows { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-hair); }
+      .base-ls-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; background: var(--bg-inset); border: 1px solid var(--line); border-radius: var(--st-radius); }
+      .base-ls-hdr { display: flex; align-items: center; gap: 8px; }
+      .base-ls-ico { width: 28px; height: 28px; border-radius: 4px; object-fit: cover; flex: 0 0 auto; border: 1px solid rgba(79,184,201,.32); background: var(--bg-deep); }
+      .base-ls-info { min-width: 0; flex: 1 1 auto; }
+      .base-ls-name { margin: 0; font-size: var(--st-size-cap, 13px); font-weight: 600; color: var(--tx-bright); line-height: 1.3; }
+      .base-ls-desc { margin: 3px 0 0; font-size: max(var(--st-size-label, 12.5px), 12px); color: var(--tx-soft); line-height: 1.4; }
+      .base-ls-btn { min-height: 44px; min-width: 112px; padding: 0 14px; border-radius: var(--st-radius); border: 1px solid var(--cyan); background: color-mix(in srgb, var(--cyan) 16%, var(--bg-panel)); color: var(--tx-bright); font: inherit; font-size: max(var(--st-size-cap, 13px), 12px); font-weight: 600; cursor: pointer; transition: background-color var(--st-dur-fast), border-color var(--st-dur-fast); }
+      .base-ls-btn:hover:not(:disabled), .base-ls-btn:focus-visible:not(:disabled) { border-color: var(--amber); background: color-mix(in srgb, var(--amber) 20%, var(--bg-panel)); outline: none; }
+      .base-ls-btn.is-on { border-color: var(--amber); background: var(--amber); color: var(--bg-void); }
+      .base-ls-btn:disabled { border-color: var(--line); background: transparent; color: var(--tx-dim); cursor: not-allowed; opacity: .7; }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function cabinTempC(st) {
+    const power = Number(st.power) || 0;
+    const seal = Number(st.seal) || 0;
+    const base = power >= 20 ? 21 : (-20 + (power / 20) * 41);
+    const sealLoss = Math.max(0, 100 - seal) * 0.25;
+    const stormDrop = st.storm ? 2.5 : 0;
+    return Math.round((base - sealLoss - stormDrop) * 10) / 10;
+  }
+
+  function closeLifeSupport() {
+    if (!lifeSupportModal) return;
+    document.removeEventListener('keydown', onLifeSupportKey, true);
+    if (typeof offLifeSupportStats === 'function') { offLifeSupportStats(); offLifeSupportStats = null; }
+    if (typeof offLifeSupportLang === 'function') { offLifeSupportLang(); offLifeSupportLang = null; }
+    lifeSupportModal.remove();
+    lifeSupportModal = null;
+  }
+
+  function onLifeSupportKey(e) {
+    if (e.key === 'Escape' || e.key === 'Esc') {
+      e.preventDefault();
+      e.stopPropagation();
+      closeLifeSupport();
+    }
+  }
+
+  function openLifeSupport() {
+    if (!bag.hidden) closeBag();
+    closeItemNote();
+    if (childScreen) closeChild();
+    if (lifeSupportModal) return;
+
+    ensureLifeSupportCss();
+    try { recordMissionAction('lifesupport'); } catch (err) { /* không chặn game */ }
+
+    const wrap = document.createElement('div');
+    wrap.className = 'base-note base-ls';
+    wrap.innerHTML = `
+      <div class="base-note-backdrop" data-ls-close></div>
+      <div class="base-note-panel" role="dialog" aria-modal="true" aria-labelledby="base-ls-title">
+        <header class="base-note-head">
+          <h4 id="base-ls-title"></h4>
+          <button type="button" class="base-note-close" data-ls-close aria-label=""></button>
+        </header>
+        <div class="base-ls-hero">
+          <img src="${BASE_URL}assets/art/banners/lifesupport-bay-banner.webp" alt="" decoding="async">
+          <p class="base-ls-sub"></p>
+        </div>
+        <div class="base-ls-grid"></div>
+        <p class="base-ls-storm" hidden></p>
+        <div class="base-ls-rows">
+          <div class="base-ls-row">
+            <div class="base-ls-info">
+              <div class="base-ls-hdr">
+                <img class="base-ls-ico" src="${BASE_URL}assets/art/icon-solar.webp" alt="" width="28" height="28" decoding="async">
+                <p class="base-ls-name" data-ls-uv-title></p>
+              </div>
+              <p class="base-ls-desc" data-ls-uv-desc></p>
+            </div>
+            <button type="button" class="base-ls-btn" data-ls-uv></button>
+          </div>
+          <div class="base-ls-row">
+            <div class="base-ls-info">
+              <div class="base-ls-hdr">
+                <img class="base-ls-ico" src="${BASE_URL}assets/art/icon-tape.webp" alt="" width="28" height="28" decoding="async">
+                <p class="base-ls-name" data-ls-patch-title></p>
+              </div>
+              <p class="base-ls-desc" data-ls-patch-desc></p>
+            </div>
+            <button type="button" class="base-ls-btn" data-ls-patch></button>
+          </div>
+        </div>
+      </div>`;
+
+    const titleEl = wrap.querySelector('#base-ls-title');
+    const closeBtn = wrap.querySelector('.base-note-close');
+    const subEl = wrap.querySelector('.base-ls-sub');
+    const gridEl = wrap.querySelector('.base-ls-grid');
+    const stormEl = wrap.querySelector('.base-ls-storm');
+    const uvTitleEl = wrap.querySelector('[data-ls-uv-title]');
+    const uvDescEl = wrap.querySelector('[data-ls-uv-desc]');
+    const uvBtn = wrap.querySelector('[data-ls-uv]');
+    const patchTitleEl = wrap.querySelector('[data-ls-patch-title]');
+    const patchDescEl = wrap.querySelector('[data-ls-patch-desc]');
+    const patchBtn = wrap.querySelector('[data-ls-patch]');
+
+    const metricDefs = [
+      { key: 'oxygen', labelKey: 'hud.oxygen' },
+      { key: 'power', labelKey: 'hud.power' },
+      { key: 'seal', labelKey: 'hud.seal' },
+      { key: 'temp', labelKey: 'base.ls.temp' },
+    ];
+    const metricEls = {};
+    for (const m of metricDefs) {
+      const cell = document.createElement('div');
+      cell.className = 'sleep-confirm-cell';
+      const lab = document.createElement('span');
+      lab.className = 'sc-label';
+      const val = document.createElement('span');
+      val.className = 'sc-val';
+      const bar = document.createElement('span');
+      bar.className = 'base-ls-bar';
+      const fill = document.createElement('span');
+      fill.className = 'base-ls-fill';
+      bar.appendChild(fill);
+      cell.append(lab, val, bar);
+      gridEl.appendChild(cell);
+      metricEls[m.key] = { cell, lab, val, fill, labelKey: m.labelKey };
+    }
+
+    function renderLifeSupport() {
+      if (!wrap.isConnected) return;
+      const st = stats.get();
+      const inv = stats.getInventory();
+      const tapeQty = Number(inv.tape) || 0;
+      const tempC = cabinTempC(st);
+
+      const nextTitle = t('base.ls.title');
+      if (titleEl.textContent !== nextTitle) titleEl.textContent = nextTitle;
+      closeBtn.setAttribute('aria-label', t('base.close'));
+      const nextSub = t('base.ls.sub');
+      if (subEl.textContent !== nextSub) subEl.textContent = nextSub;
+
+      const vals = {
+        oxygen: { val: Math.round(st.oxygen) + '%', pct: st.oxygen, warn: st.oxygen <= 40, danger: st.oxygen <= 20 },
+        power: { val: `${Math.round(st.power)}/${st.powerMax || 100}`, pct: (st.power / (st.powerMax || 100)) * 100, warn: st.power <= 30, danger: st.power <= 15 },
+        seal: { val: Math.round(st.seal) + '%', pct: st.seal, warn: st.seal < 85, danger: st.seal < 65 },
+        temp: { val: `${tempC} °C`, pct: ((tempC + 30) / 55) * 100, warn: tempC < 15, danger: tempC < 5 },
+      };
+      for (const m of metricDefs) {
+        const ref = metricEls[m.key];
+        const info = vals[m.key];
+        const labText = t(ref.labelKey);
+        if (ref.lab.textContent !== labText) ref.lab.textContent = labText;
+        if (ref.val.textContent !== info.val) ref.val.textContent = info.val;
+        if (ref.fill) ref.fill.style.width = `${Math.max(4, Math.min(100, Math.round(info.pct || 0)))}%`;
+        ref.cell.classList.toggle('is-danger', info.danger);
+        ref.cell.classList.toggle('is-warn', !info.danger && info.warn);
+      }
+
+      stormEl.hidden = !st.storm;
+      if (st.storm) {
+        const stormTxt = t('base.ls.stormActive');
+        if (stormEl.textContent !== stormTxt) stormEl.textContent = stormTxt;
+      }
+
+      uvTitleEl.textContent = t('base.ls.uvLabel');
+      uvDescEl.textContent = t('base.ls.uvDesc');
+      uvBtn.textContent = st.uvLamp ? t('base.ls.uvOn') : t('base.ls.uvOff');
+      uvBtn.classList.toggle('is-on', !!st.uvLamp);
+      uvBtn.setAttribute('aria-pressed', st.uvLamp ? 'true' : 'false');
+
+      patchTitleEl.textContent = t('base.ls.patchTitle');
+      if (st.seal >= 100) {
+        patchDescEl.textContent = t('base.ls.patchOk');
+        patchBtn.textContent = t('base.ls.patchBtn');
+        patchBtn.disabled = true;
+      } else {
+        patchDescEl.textContent = t('base.ls.patchDesc').replace('{n}', String(tapeQty));
+        patchBtn.textContent = t('base.ls.patchBtn');
+        patchBtn.disabled = tapeQty < 1;
+      }
+    }
+
+    uvBtn.addEventListener('click', () => {
+      playClick();
+      const next = !stats.get().uvLamp;
+      stats.setUvLamp(next);
+      stats.save();
+      renderLifeSupport();
+    });
+
+    patchBtn.addEventListener('click', () => {
+      playClick();
+      if (stats.get().seal >= 100) return;
+      const res = stats.craft('patch_seal');
+      if (!res || !res.ok) {
+        showToast(t('base.ls.noTape'));
+        renderLifeSupport();
+        return;
+      }
+      stats.save();
+      updateFootItems();
+      showToast(t('base.ls.patched').replace('{n}', String(Math.round(stats.get().seal))));
+      renderLifeSupport();
+    });
+
+    wrap.querySelectorAll('[data-ls-close]').forEach((n) => {
+      n.addEventListener('click', () => { playClick(); closeLifeSupport(); });
+    });
+
+    el.appendChild(wrap);
+    lifeSupportModal = wrap;
+    renderLifeSupport();
+
+    document.addEventListener('keydown', onLifeSupportKey, true);
+    offLifeSupportStats = stats.onTick(() => renderLifeSupport());
+    offLifeSupportLang = onLangChange(() => renderLifeSupport());
+    closeBtn.focus();
+  }
+
   function closeChild(then) {
     if (childScreen && typeof childScreen.destroy === 'function') {
       childScreen.destroy();
@@ -808,6 +1096,7 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
   function openBag() {
     /* Túi đồ là lớp riêng, không nằm trong childScreen. Nếu đang mở
        màn con khác thì đóng lại trước, tránh hai lớp chồng nhau. */
+    closeLifeSupport();
     if (childScreen) closeChild();
     renderBag();
     bag.hidden = false;
@@ -1227,19 +1516,47 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
     sleepConfirm = ov;
   }
 
+  let skipNextClockTick = false;
+
   function doSleep() {
     if (sleeping) return;
     sleeping = true;
     const motion = getSettings().motion;
+    const wasRunning = clock.running;
+    clock.stop();
     clearSleepTimers();
 
     const wake = () => {
-      clock.sleep();               // nhảy tới 07:00 sáng hôm sau
+      if (dead || cleared) {
+        sleepFx.classList.remove('is-dark');
+        sleepFx.hidden = true;
+        sleeping = false;
+        return;
+      }
+      const before = clock.state();
+      /* Tính phần ngủ trước khi đổi đồng hồ để sleepOver() dùng đúng
+         giờ bắt đầu ngủ (giống forecastUntil), và tránh tick đúp với
+         sleeping:false trong unTick. */
+      stats.sleepOver();
+      stats.save();
+      skipNextClockTick = true;
+      if (before.minutes < 7 * 60) {
+        clock.skipTo(7 * 60);
+      } else {
+        clock.sleep();               // nhảy tới 07:00 sáng hôm sau
+      }
+      if (dead) {
+        sleepFx.classList.remove('is-dark');
+        sleepFx.hidden = true;
+        sleeping = false;
+        return;
+      }
+      if (wasRunning) clock.start();
       sleepFx.classList.remove('is-dark');
       const done = () => {
         sleepFx.hidden = true;
         sleeping = false;
-        showSleepText(pickEntry(MORNING_LINES), 2500);
+        if (!dead) showSleepText(pickEntry(MORNING_LINES), 2500);
       };
       if (motion) later(done, 900);
       else done();
@@ -1312,23 +1629,121 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
     }
   }
 
-  /* Bộ đếm mất điện riêng. Không đánh giá ngay lần đầu điện về 0 vì
-     người chơi còn kịp sạc lại; chỉ tính là chết khi đã qua 3 giờ
-     game liên tục trong bóng tối, ban đêm hoặc trong bão. */
-  let blackoutHours = 0;
-  const BLACKOUT_DEATH_HOURS = 3;
+  /* ---------- theo dõi bão bụi và cảnh báo cạn tài nguyên ---------- */
 
-  function checkBlackout(hours, s) {
-    const c = clock.state();
-    const noPower = Number(stats.get().power) <= 0;
-    const dark = !!c.isNight || !!s.storm;
-    if (noPower && dark) {
-      blackoutHours += hours;
-    } else {
-      blackoutHours = 0;
-    }
-    return blackoutHours >= BLACKOUT_DEATH_HOURS;
+  let stormUntilAbsMin = 0;
+  let wasStorm = Boolean(stats.get().storm);
+  let lastEveningChatterDay = clock.state().minutes >= 19 * 60 ? clock.state().day : 0;
+
+  function dayHash(day) {
+    let h = (day ^ 0x9e3779b9) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+    return (h ^ (h >>> 16)) >>> 0;
   }
+
+  function stormForDay(day) {
+    if (day <= 3) return 0;
+    const h = dayHash(day);
+    if ((h % 4) !== 0) return 0;
+    return 6 + ((h >>> 4) % 9); // 6..14 giờ game
+  }
+
+  /* Nếu tải lại bản lưu đang trong bão thì đặt mốc tan dự kiến để bão
+     không kéo dài vĩnh viễn. */
+  if (stats.get().storm) {
+    const c = clock.state();
+    const dur = stormForDay(c.day) || 8;
+    stormUntilAbsMin = c.day * 1440 + c.minutes + dur * 60;
+  }
+
+  function syncStormSfx() {
+    const curStorm = Boolean(stats.get().storm);
+    if (!wasStorm && curStorm) {
+      try { playOneShotSfx('warning-chime'); } catch (err) { /* âm thanh chỉ là phụ */ }
+    }
+    wasStorm = curStorm;
+  }
+
+  function maybeEveningChatter(day, minutes) {
+    if (dead || sleeping) return;
+    if (minutes < 19 * 60 || minutes >= 21 * 60) return;
+    if (lastEveningChatterDay === day) return;
+    lastEveningChatterDay = day;
+    if (day < 2 || ((day - 2) % 3) !== 0) return;
+
+    let signalReady = stage1SanityAwarded;
+    if (!signalReady) {
+      try { signalReady = localStorage.getItem('smdg.stage1Done') === '1'; } catch (e) { /* bỏ qua */ }
+    }
+    const pool = signalReady ? EVENING_CHATTER_WAIT : EVENING_CHATTER_EARLY;
+    const entry = pool[dayHash(day) % pool.length];
+    const line = localized(entry);
+    if (!line) return;
+
+    showToast(line, 3800);
+    sockLog(line);
+    if (hud && typeof hud.pushLog === 'function') hud.pushLog(line);
+    if (!childScreen) {
+      try { playOneShotSfx('terminal-blip'); } catch (err) { /* bỏ qua */ }
+    }
+  }
+
+  function updateStormOnTick(absMin, day, isNewDay) {
+    const st = stats.get();
+    if (st.storm && stormUntilAbsMin > 0 && absMin >= stormUntilAbsMin) {
+      stormUntilAbsMin = 0;
+      stats.setStorm(false);
+      stats.save();
+      syncStormSfx();
+      syncPhase();
+      showToast(t('base.storm.cleared'));
+      if (hud && typeof hud.pushLog === 'function') hud.pushLog(t('base.storm.cleared'));
+    }
+    if (isNewDay && !stats.get().storm) {
+      const dur = stormForDay(day);
+      if (dur > 0) {
+        stormUntilAbsMin = absMin + dur * 60;
+        stats.setStorm(true);
+        stats.save();
+        syncStormSfx();
+        syncPhase();
+        const msg = t('base.storm.started').replace('{n}', String(dur));
+        showToast(msg);
+        if (hud && typeof hud.pushLog === 'function') hud.pushLog(msg);
+      }
+    }
+    syncStormSfx();
+  }
+
+  /* Khai báo sớm để tránh lỗi TDZ khi listener tick chạy ngay lúc khởi tạo. */
+  let hud = null;
+  let baseScene = null;
+
+  const zeroWarned = { water: false, calories: false, power: false };
+
+  function checkResourceWarnings(cur) {
+    if (!cur || dead) return;
+    const checks = [
+      { key: 'water', val: cur.water, msgKey: 'base.warn.waterZero' },
+      { key: 'power', val: cur.power, msgKey: 'base.warn.powerZero' },
+      { key: 'calories', val: cur.calories, msgKey: 'base.warn.caloriesZero' },
+    ];
+    for (const ch of checks) {
+      if (ch.val <= 0) {
+        if (!zeroWarned[ch.key]) {
+          zeroWarned[ch.key] = true;
+          const msg = t(ch.msgKey);
+          showToast(msg);
+          if (hud && typeof hud.pushLog === 'function') hud.pushLog(msg);
+        }
+      } else {
+        zeroWarned[ch.key] = false;
+      }
+    }
+  }
+
+  const unStatsWarn = stats.onTick((snap) => checkResourceWarnings(snap));
 
   function triggerDeath(endingId, cause) {
     if (dead) return;
@@ -1392,7 +1807,9 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
 
   /* Dọn màn con đang mở, dùng trước khi dựng lại. */
   function clearChildScreens() {
-    document.querySelectorAll('.farm-overlay, .exp-screen, .craft-screen, .radio-screen, .ending-root')
+    closeLifeSupport();
+    closeItemNote();
+    document.querySelectorAll('.farm-overlay, .exp-screen, .craft-screen, .radio-screen, .ending-root, .base-ls')
       .forEach((node) => node.remove());
   }
 
@@ -1403,21 +1820,15 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
        ghi lại đúng những khoá vừa xoá, làm bản lưu sống dậy ngay sau
        khi người chơi bấm "bắt đầu mới". */
     cleared = true;
-    clearSave();
+    clearSave({ mute: true });
 
     const host = el.parentElement;
     destroy();
     clearChildScreens();
 
-    /* destroy() đã bật cờ và bỏ qua phần ghi, nhưng khoá smdg.stats
-       do chính stats.save() bên trong createStats ghi lúc chơi vẫn còn
-       trên đĩa nếu người chơi mở lại tab. clearSave() đã xoá nó; dọn
-       thêm lần nữa cho chắc, vì một khoá còn sót là ván chơi cũ sống
-       lại ở lần mở sau. */
-    try {
-      localStorage.removeItem('smdg.stats');
-      localStorage.removeItem('smdg.stage1Done');
-    } catch { /* chặn ghi thì thôi */ }
+    /* Quét sạch lại lần nữa và mở khoá save-game cho lượt chơi mới
+       trong cùng phiên trình duyệt. */
+    clearSave({ mute: false });
 
     if (typeof onExit === 'function') {
       /* Ưu tiên onExit của app: nó biết cách hiện lại màn khởi động và
@@ -1429,6 +1840,7 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
 
   const unTick = clock.onTick((s) => {
     const absMin = s.day * 1440 + s.minutes;
+    const prevMin = lastClockMinutes % 1440;
     let delta = absMin - lastClockMinutes;
 
     /* qua nửa đêm thì số tuyệt đối vẫn tăng đều nên không cần bù,
@@ -1436,24 +1848,24 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
     if (delta < 0) delta = 0;
     lastClockMinutes = absMin;
 
+    if (skipNextClockTick) {
+      skipNextClockTick = false;
+      delta = 0;
+    }
+
     if (delta > 0) {
-      stats.tick(delta);
+      stats.tick(delta, { startMinute: prevMin });
       stats.save();
+    }
 
-      /* Chết vì oxy, nước hay calo: checkDeath() trả về nguyên nhân.
-         Dừng ngay, không chạy thêm nhịp nào. */
-      const death = stats.checkDeath();
-      if (death) {
-        const id = endingIdForCause(death.cause);
-        if (id) {
-          triggerDeath(id, death);
-          return;
-        }
-      }
-
-      /* Mất điện kéo dài. Đếm theo giờ game đã trôi trong nhịp này. */
-      if (checkBlackout(delta / 60, stats.get())) {
-        triggerDeath('blackout', { cause: 'power', hours: blackoutHours });
+    /* Chết vì oxy, mất điện, nước hay calo: checkDeath() trả về nguyên nhân.
+       Kiểm trước khi kích hoạt sự kiện ngày mới để người chết không mở
+       thêm thông báo ngày 6 đè lên màn kết thúc. */
+    const death = stats.checkDeath();
+    if (death) {
+      const id = endingIdForCause(death.cause);
+      if (id) {
+        triggerDeath(id, death);
         return;
       }
     }
@@ -1466,10 +1878,17 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
     el.classList.toggle('is-night', s.isNight);
     phase.textContent = s.isNight ? t('base.night') : t('base.daytime');
     footDays.textContent = t(s.day === 1 ? 'base.footer.survived.one' : 'base.footer.survived').replace('{n}', String(s.day));
-    if (s.day !== shownDay) {
+
+    const prevShown = shownDay;
+    const isNewDay = s.day !== shownDay;
+    if (isNewDay) {
       renderDayLog(s.day);
+    }
+    updateStormOnTick(absMin, s.day, isNewDay && prevShown > 0);
+    if (isNewDay) {
       checkProbeQuest(s.day);
     }
+    maybeEveningChatter(s.day, s.minutes);
   });
 
   /* ---------- chuỗi tìm xác tàu thăm dò ----------
@@ -1477,13 +1896,15 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
      hiện thông báo nhớ ra xác tàu. Từ đó tới khi đào được thì mỗi sáng
      nhắc lại bằng một dòng trong nhật ký. */
 
+  let probeNoticeInst = null;
+
   function checkProbeQuest(day) {
     const ev = tickQuest(quest, day);
     if (ev === 'notice') {
       sockLog(t('probe.log.noticed'));
-      showProbeNotice({
-        onGo: () => { /* người chơi tự ra đồng bằng bằng nút thám hiểm */ showToast(t('probe.go')); },
-        onLater: () => showToast(t('probe.later')),
+      probeNoticeInst = showProbeNotice({
+        onGo: () => { probeNoticeInst = null; openExploreScreen(); },
+        onLater: () => { probeNoticeInst = null; showToast(t('probe.later')); },
       });
     } else if (ev === 'excavate') {
       /* Chưa đào thì nhắc nhẹ, không chặn gì. */
@@ -1514,7 +1935,17 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
 
   /* HUD mới: thanh nổi mỏng ở trên cùng, có nhật ký và sổ tay.
      HUD cũ vẫn giữ làm dự phòng nếu thanh mới lỗi. */
-  let hud;
+  /* Thưởng tinh thần khi hoàn tất phát tín hiệu Giai đoạn 1. */
+  let stage1SanityAwarded = false;
+  try { stage1SanityAwarded = localStorage.getItem('smdg.stage1Done') === '1'; } catch (e) { /* ignore */ }
+  const onCommsSuccess = () => {
+    if (stage1SanityAwarded) return;
+    stage1SanityAwarded = true;
+    stats.addSanity(BALANCE.sanityGain.radioContact);
+    stats.save();
+  };
+  window.addEventListener('smdg:comms-success', onCommsSuccess);
+
   try {
     hud = createCompactHud({
       container: el,
@@ -1522,7 +1953,10 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
       clock,
       playerName,
       onOpenGuide: () => {},
-      onSave: () => { if (typeof saveNow === 'function') saveNow(); },
+      onSave: () => {
+        stats.save();
+        if (typeof saveNow === 'function') saveNow({ reason: 'manual', day: clock.state().day });
+      },
       onOpenSettings: () => { if (typeof openSettings === 'function') openSettings(); },
     });
   } catch (err) {
@@ -1540,7 +1974,6 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
   /* Sân khấu point-and-click: ảnh căn cứ phủ kín màn hình, nhân vật
      phi hành gia đứng giữa, sáu trạm bấm trực tiếp trên tranh. Đặt sau
      HUD để ảnh nền nằm dưới thanh nổi, nhưng vẫn trên nền cũ. */
-  let baseScene = null;
   try {
     injectNewSceneCss();
     baseScene = createBaseScene({
@@ -1548,11 +1981,10 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
       stats,
       clock,
       onAction: (id) => {
-        /* Sáu trạm của sân khấu mới ánh xạ sang hành động cũ, để không
-           phải viết lại toàn bộ logic bên dưới. */
+        /* Sáu trạm của sân khấu mới ánh xạ sang hành động tương ứng. */
         const map = {
           comms: 'radio',
-          lifesupport: 'farm',
+          lifesupport: 'lifesupport',
           bag: 'bag',
           craft: 'craft',
           explore: 'explore',
@@ -1561,6 +1993,7 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
         const target = map[id] || id;
         const btn = grid.querySelector('[data-action="' + target + '"]');
         if (btn) btn.click();
+        else onAction(target);
       },
     });
     /* Sân khấu mới thay hẳn khung cảnh cũ. Ẩn ảnh nền cũ, tiêu đề và
@@ -1581,16 +2014,17 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
   function syncCharPose() {
     if (!baseScene || typeof baseScene.setCharState !== 'function') return;
     try {
-      baseScene.setCharState(pickCharState(stats.state ? stats.state() : stats));
+      baseScene.setCharState(pickCharState(stats.get()));
     } catch (err) { /* không chặn game vì lỗi trang trí */ }
   }
 
-  /* Đổi pha nền theo giờ và thời tiết trong ngày. */
+  /* Đổi pha nền theo giờ và thời tiết trong ngày (không khoá). */
   function syncPhase() {
     if (!baseScene || typeof baseScene.setPhase !== 'function') return;
     try {
       const c = clock.state();
-      baseScene.setPhase(c.storm ? 'storm' : (c.isNight ? 'night' : 'day'));
+      const st = stats.get();
+      baseScene.setPhase(st.storm ? 'storm' : (c.isNight ? 'night' : 'day'), { locked: false });
     } catch (err) { /* không chặn game */ }
   }
   syncCharPose();
@@ -1710,13 +2144,26 @@ export function startBase({ container, playerName = '', onExit, onLaunchRescue }
 
   function destroy() {
     unTick();
+    unStatsWarn();
     unLang();
     unVisibility();
     unClockSave();
     unWatchers();
     clock.stop();
+    closeLifeSupport();
+    closeItemNote();
+    closeChild();
+    if (probeNoticeInst && typeof probeNoticeInst.destroy === 'function') {
+      probeNoticeInst.destroy();
+      probeNoticeInst = null;
+    }
+    if (baseScene && typeof baseScene.destroy === 'function') {
+      baseScene.destroy();
+      baseScene = null;
+    }
     if (hud && typeof hud.destroy === 'function') hud.destroy();
     window.removeEventListener('smdg:clear-save', onClearSave);
+    window.removeEventListener('smdg:comms-success', onCommsSuccess);
     if (window.__devBase && window.__devBase.stats === stats) delete window.__devBase;
     /* Màn kết thúc còn mở thì đóng theo. Không có bước này, lớp phủ
        của ván vừa tháo nằm lại trên màn khởi động và chặn mọi cú bấm. */

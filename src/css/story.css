@@ -456,29 +456,32 @@
    bấm "Tiếp" lại ra "Bỏ qua"). Góc dưới phải vẫn giữ nguyên vì hàng
    nav tự căn phải. */
 .story-skip {
-  min-height: 44px;
+  min-height: var(--st-btn-h, 44px);
   padding: 0 20px;
-  border: 1px solid rgba(232, 163, 61, .34);
-  border-radius: 3px;
-  background: rgba(10, 14, 22, .68);
+  border: 1px solid color-mix(in srgb, var(--amber) 34%, transparent);
+  border-radius: var(--st-radius, 3px);
+  background: color-mix(in srgb, var(--bg-panel) 68%, transparent);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   font-family: var(--st-font-display, "Barlow Condensed", sans-serif);
-  font-size: 13px;
+  font-size: max(12px, .82rem);
   font-weight: 700;
   letter-spacing: .18em;
   text-transform: uppercase;
-  color: #ecd9bb;
+  color: var(--tx-bright);
   cursor: pointer;
-  transition: background-color .18s ease, border-color .18s ease, color .18s ease;
+  transition: background-color var(--st-dur-move, .18s) var(--st-ease-out, ease),
+              border-color var(--st-dur-move, .18s) var(--st-ease-out, ease),
+              color var(--st-dur-move, .18s) var(--st-ease-out, ease);
 }
 
 .story-skip:hover,
 .story-skip:focus-visible {
-  background: rgba(232, 163, 61, .22);
-  border-color: rgba(232, 163, 61, .72);
-  color: #fff4e2;
-  outline: none;
+  background: color-mix(in srgb, var(--amber) 22%, transparent);
+  border-color: color-mix(in srgb, var(--amber) 72%, transparent);
+  color: var(--tx-bright);
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
 }
 
 @media (max-width: 620px) {
@@ -487,6 +490,10 @@
     font-size: 12px;
     letter-spacing: .12em;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-skip { transition: none; }
 }
 
 html.motion-off .story-skip { transition: none; }

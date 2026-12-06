@@ -126,15 +126,184 @@
 .tj-scroll {
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 12px 16px 16px;
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
 
-.tj-cards {
+/* ---------- hero spotlight quỹ đạo ---------- */
+
+.tj-hero {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
+}
+
+.tj-hero-media {
+  position: relative;
+  width: 100%;
+  height: clamp(180px, 26vh, 228px);
+  border: 1px solid var(--line);
+  border-radius: var(--st-radius-lg);
+  background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--amber) 14%, transparent), var(--bg-deep) 76%);
+  overflow: hidden;
+}
+
+.tj-hero-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.tj-hero-fb {
+  display: none;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+}
+
+.tj-hero-media.no-art .tj-hero-fb { display: grid; }
+.tj-hero-media.no-art .tj-hero-img { display: none; }
+
+.tj-hero-scrim,
+.tj-card-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg,
+    rgba(7, 9, 13, 0.12) 0%,
+    rgba(7, 9, 13, 0.36) 50%,
+    rgba(7, 9, 13, 0.92) 100%);
+}
+
+.tj-hero-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--cyan) 50%, var(--line));
+  border-radius: var(--st-radius-lg);
+  background: rgba(7, 9, 13, 0.86);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+
+.tj-hero-badge.is-on {
+  border-color: var(--amber);
+  background: var(--amber);
+  color: var(--bg-void);
+}
+
+.tj-hero-surv {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--st-radius-lg);
+  background: rgba(7, 9, 13, 0.86);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tx-bright);
+}
+
+.tj-hero-surv.is-in-time {
+  border-color: color-mix(in srgb, var(--ok) 65%, transparent);
+  color: var(--ok);
+}
+
+.tj-hero-surv.is-late {
+  border-color: color-mix(in srgb, var(--fail) 65%, transparent);
+  color: var(--fail);
+}
+
+.tj-hero-ov {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 10px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.tj-hero-sub {
+  margin: 0 0 2px;
+  font-size: 12px;
+  color: var(--cyan);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+
+.tj-hero-name {
+  margin: 0;
+  font-family: var(--st-font-display);
+  font-size: clamp(1.2rem, 1rem + .65vw, 1.52rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--tx-bright);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
+}
+
+.tj-hero-specs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tj-details {
+  border: 1px solid var(--line);
+  border-radius: var(--st-radius-lg);
+  background: var(--bg-deep);
+}
+
+.tj-details-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-family: var(--st-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  cursor: pointer;
+  list-style: none;
+}
+
+.tj-details-sum::-webkit-details-marker { display: none; }
+
+.tj-details-sum::after {
+  content: '+';
+  font-size: 16px;
+  line-height: 1;
+  color: var(--tx-soft);
+}
+
+.tj-details[open] .tj-details-sum::after { content: '−'; color: var(--amber); }
+
+.tj-details-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--line-hair);
+}
+
+.tj-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
 }
 
 /* ---------- một thẻ quỹ đạo ---------- */
@@ -142,66 +311,99 @@
 .tj-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px 12px;
+  overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--st-radius-lg);
   background: var(--bg-deep);
-  transition: border-color var(--st-dur-fast), background var(--st-dur-fast);
+  transition: border-color var(--st-dur-fast), background var(--st-dur-fast), box-shadow var(--st-dur-fast);
 }
 
 .tj-card:hover { border-color: var(--line-strong); }
 
 .tj-card.is-picked {
-  border: 2px solid var(--amber);
-  padding: 13px 15px 11px;
-  background: color-mix(in srgb, var(--amber) 7%, var(--bg-deep));
+  border-color: var(--amber);
+  background: color-mix(in srgb, var(--amber) 8%, var(--bg-deep));
+  box-shadow: 0 0 0 1px var(--amber), 0 0 18px var(--amber-glow);
 }
 
-.tj-card-head {
+.tj-card-art {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: var(--bg-void);
+  border-bottom: 1px solid var(--line-hair);
+  overflow: hidden;
+}
+
+.tj-card-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.tj-card-fb {
+  display: none;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 6px;
+}
+
+.tj-card-art.no-art .tj-card-fb { display: grid; }
+.tj-card-art.no-art .tj-card-img { display: none; }
+
+.tj-card-days {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  padding: 3px 8px;
+  border-radius: var(--st-radius-lg);
+  background: rgba(7, 9, 13, 0.86);
+  border: 1px solid color-mix(in srgb, var(--amber) 45%, var(--line));
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--amber);
+}
+
+.tj-card-body {
+  flex: 1 1 auto;
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
 }
 
 .tj-name {
-  flex: 1;
-  min-width: 0;
   margin: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
   font-family: var(--st-font-display);
-  font-size: clamp(1.05rem, .95rem + .4vw, 1.28rem);
+  font-size: clamp(1.04rem, .96rem + .35vw, 1.22rem);
   line-height: 1.2;
   color: var(--tx-bright);
 }
 
-.tj-name-en {
-  font-style: normal;
-  font-family: var(--st-font-mono);
-  font-size: .75rem;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--cyan);
+.tj-card-specs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
 }
 
-/* Nút Chọn / Gỡ, cùng dáng với nút Chọn của cửa sổ linh kiện. */
 .tj-pick {
-  flex: 0 0 auto;
+  margin-top: auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 96px;
+  width: 100%;
   min-height: 44px;
-  padding: 0 16px;
+  padding: 0 14px;
   border: 1px solid var(--line-strong);
-  border-radius: var(--st-radius);
+  border-radius: var(--st-radius-lg);
   background: var(--bg-raise);
   color: var(--tx-bright);
   font-family: var(--st-font-body);
-  font-size: .84rem;
+  font-size: .86rem;
   font-weight: 600;
   cursor: pointer;
   transition: border-color var(--st-dur-fast), background var(--st-dur-fast);
@@ -220,11 +422,11 @@
   color: var(--amber);
 }
 
-/* ---------- ba con số ---------- */
+/* ---------- ba con số / 2 cột ---------- */
 
 .tj-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin: 0;
 }
@@ -235,7 +437,7 @@
   gap: 3px;
   padding: 8px 10px;
   border: 1px solid var(--line);
-  border-radius: var(--st-radius);
+  border-radius: var(--st-radius-lg);
   background: var(--bg-inset);
   min-width: 0;
 }
@@ -447,17 +649,19 @@
 
 /* ---------- màn hẹp ---------- */
 
+@media (max-width: 720px) {
+  .tj-cards { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 620px) {
   .tj-root { padding: 6px; }
   .tj-modal { max-height: 92dvh; }
   .tj-head { padding: 12px 12px 10px 14px; }
   .tj-scroll { padding: 10px 10px 12px; }
-  .tj-card { padding: 12px 12px 10px; gap: 9px; }
-  .tj-card.is-picked { padding: 11px 11px 9px; }
-  .tj-card-head { flex-wrap: wrap; }
-  .tj-pick { width: 100%; }
-  .tj-stats { grid-template-columns: 1fr; }
+  .tj-card-body { padding: 10px; }
+  .tj-hero-specs { grid-template-columns: 1fr; }
   .tj-stat { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .tj-card-specs .tj-stat { flex-direction: column; align-items: flex-start; gap: 2px; }
   .tj-chart { height: 118px; }
   .tj-caption { text-align: left; }
 }

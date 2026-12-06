@@ -29,7 +29,7 @@ export const REPAIR_PARTS = [
     stepKey: 'repair.dish.step',
     cost: { tape: 2 },
     minutes: 45,
-    icon: 'icon-antenna-board',
+    icon: 'icon-dsn-dish',
     /* Vì sao phải sửa: không có chảo thì sóng không hội tụ được, công
        suất phát rải ra mọi hướng và không tới được vệ tinh. */
   },
@@ -49,7 +49,7 @@ export const REPAIR_PARTS = [
     stepKey: 'repair.board.step',
     cost: { electronics: 2, tape: 1 },
     minutes: 75,
-    icon: 'icon-antenna-board',
+    icon: 'icon-circuit-board',
   },
 ];
 
@@ -95,7 +95,7 @@ export function missingText(part, inventory) {
    Trả về { destroy }. Gọi onDone khi cả ba món xong.
    ============================================================ */
 
-export function openRepairBay({ stats, onDone, onClose } = {}) {
+export function openRepairBay({ stats, clock, onDone, onClose } = {}) {
   injectCss();
 
   const state = loadRepairs();
@@ -108,8 +108,10 @@ export function openRepairBay({ stats, onDone, onClose } = {}) {
   host.innerHTML = `
     <div class="repair-scrim"></div>
     <div class="repair-panel">
-      <header class="repair-head">
-        <div>
+      <header class="repair-head repair-head-hero">
+        <img class="repair-hero-img" src="${BASE_URL}assets/art/banners/probe-wreck-banner.webp" alt="" decoding="async">
+        <div class="repair-hero-scrim" aria-hidden="true"></div>
+        <div class="repair-hero-copy">
           <h2 class="repair-title" id="repair-title">${t('repair.title')}</h2>
           <p class="repair-sub">${t('repair.sub')}</p>
         </div>
@@ -152,7 +154,10 @@ export function openRepairBay({ stats, onDone, onClose } = {}) {
       li.className = 'repair-item' + (done ? ' is-done' : '') + (ok && !done ? ' is-ready' : '');
 
       li.innerHTML = `
-        <div class="repair-item-num mono">${String(i + 1).padStart(2, '0')}</div>
+        <div class="repair-item-art">
+          <img src="${BASE_URL}assets/art/${part.icon}.webp" alt="" width="68" height="68" loading="lazy" decoding="async">
+          <span class="repair-item-num mono">${String(i + 1).padStart(2, '0')}</span>
+        </div>
         <div class="repair-item-body">
           <h3 class="repair-item-name">${t(part.nameKey)}</h3>
           <p class="repair-item-why">${t(part.whyKey)}</p>
@@ -188,6 +193,12 @@ export function openRepairBay({ stats, onDone, onClose } = {}) {
           Object.entries(part.cost).forEach(([item, n]) => {
             if (stats && typeof stats.spendItem === 'function') stats.spendItem(item, n);
           });
+          if (clock && typeof clock.skipTo === 'function' && typeof clock.state === 'function' && part.minutes > 0) {
+            const cur = clock.state();
+            const wrapped = (((Math.floor(cur.minutes + part.minutes)) % 1440) + 1440) % 1440;
+            clock.skipTo(wrapped);
+          }
+          if (stats && typeof stats.save === 'function') stats.save();
           state[part.id] = true;
           saveRepairs(state);
           playOneShotSfx('switch-flip', { overlay: true });

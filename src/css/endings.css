@@ -180,12 +180,19 @@
   position: relative;
   padding: clamp(16px, 2vw, 24px);
   border-radius: 10px;
-  /* Nền hơi sáng hơn phần còn lại, đúng đặc tả. */
-  background: linear-gradient(180deg, var(--bg-raise) 0%, var(--bg-panel) 100%);
+  /* Nền hơi sáng hơn phần còn lại, đúng đặc tả, phủ lưới telemetry mảnh. */
+  background-color: var(--bg-panel);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, .02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .02) 1px, transparent 1px),
+    linear-gradient(180deg, var(--bg-raise) 0%, var(--bg-panel) 100%);
+  background-size: 28px 28px, 28px 28px, 100% 100%;
   border: 1px solid var(--line-strong);
   /* Viền hổ phách: một vạch mảnh ở mép trái, cộng quầng nhẹ. */
   border-left: 3px solid var(--amber);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset;
+  box-shadow:
+    0 18px 46px rgba(0, 0, 0, .48),
+    inset 0 1px 0 rgba(255, 255, 255, .05);
 }
 
 .ending-report-title {
@@ -193,8 +200,10 @@
   align-items: center;
   gap: 10px;
   margin: 0 0 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line-hair);
   font-family: var(--st-font-mono);
-  font-size: .7rem;
+  font-size: var(--st-size-label);
   letter-spacing: .16em;
   text-transform: uppercase;
   color: var(--amber);
@@ -274,6 +283,8 @@
 
 .ending-analysis {
   margin: 0 0 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line-hair);
   font-size: clamp(.92rem, .88rem + .24vw, 1rem);
   line-height: 1.72;
   color: var(--tx);
@@ -562,6 +573,13 @@
   border-radius: 8px;
   background: var(--bg-inset);
   border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+  transition: border-color var(--st-dur-fast) var(--st-ease-out), background-color var(--st-dur-fast) var(--st-ease-out);
+}
+
+.ending-slot:hover {
+  border-color: var(--line-strong);
+  background: color-mix(in srgb, var(--bg-panel) 85%, var(--bg-inset));
 }
 
 .ending-slot-text {
@@ -651,9 +669,15 @@
   .ending-frame,
   .ending-slots-backdrop,
   .ending-slots-panel,
+  .ending-slot,
   .ending-btn,
   .ending-review {
     transition: none !important;
+  }
+
+  .ending-review {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .ending-backdrop { opacity: 1; }
@@ -664,8 +688,13 @@ html.motion-off .ending-backdrop { opacity: 1; transition: none; }
 html.motion-off .ending-frame { opacity: 1; transform: none; transition: none; }
 html.motion-off .ending-slots-backdrop { opacity: 1; transition: none; }
 html.motion-off .ending-slots-panel { opacity: 1; transform: none; transition: none; }
+html.motion-off .ending-slot,
 html.motion-off .ending-btn,
 html.motion-off .ending-review { transition: none; }
+html.motion-off .ending-review {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
 
 /* ---------- in ấn ---------- */
 @media print {

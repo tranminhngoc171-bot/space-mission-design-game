@@ -1,0 +1,267 @@
+/* ============================================================
+   css-edl-scene.css
+   Cinematic real-time HTML5 Canvas viewport for Step 4
+   (Interplanetary Cruise, Command Uplink & Mars EDL).
+   Uses design tokens from ../css/tokens.css exclusively.
+   ============================================================ */
+
+.edlsc {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 7;
+  min-height: 200px;
+  max-height: clamp(210px, 35vh, 320px);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--st-radius);
+  background: var(--bg-void);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 0 42px rgba(0, 0, 0, 0.72),
+    0 10px 28px rgba(0, 0, 0, 0.36);
+  isolation: isolate;
+  user-select: none;
+}
+
+.edlsc *,
+.edlsc *::before,
+.edlsc *::after {
+  box-sizing: border-box;
+}
+
+/* Main real-time canvas */
+.edlsc-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Subtle CRT / optical-sensor vignette & inner reticle frame */
+.edlsc::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 50%, transparent 56%, rgba(7, 9, 13, 0.54) 100%),
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.015) 0px,
+      rgba(255, 255, 255, 0.015) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+}
+
+.edlsc::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  z-index: 2;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  border-radius: 2px;
+}
+
+/* HUD overlay container */
+.edlsc-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 14px;
+  font-family: "Inter", "Barlow Condensed", var(--st-font-body), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.edlsc-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.edlsc-row.is-bottom {
+  align-items: flex-end;
+}
+
+/* Top-left live mode pill */
+.edlsc-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  background: color-mix(in srgb, var(--bg-void) 80%, transparent);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--cyan);
+  border-radius: var(--st-radius);
+  font-size: max(12px, var(--st-size-label));
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--tx-bright);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.edlsc[data-phase="command"] .edlsc-mode {
+  border-left-color: var(--amber);
+}
+
+.edlsc[data-phase="edl"] .edlsc-mode {
+  border-left-color: var(--fail);
+}
+
+.edlsc[data-phase="summary"] .edlsc-mode {
+  border-left-color: var(--ok);
+}
+
+.edlsc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+  flex: 0 0 7px;
+  animation: edlsc-pulse 1.6s var(--st-ease-in-out) infinite;
+}
+
+.edlsc[data-phase="command"] .edlsc-dot {
+  background: var(--amber);
+  box-shadow: 0 0 8px var(--amber);
+}
+
+.edlsc[data-phase="edl"] .edlsc-dot {
+  background: var(--fail);
+  box-shadow: 0 0 8px var(--fail);
+}
+
+.edlsc[data-phase="summary"] .edlsc-dot {
+  background: var(--ok);
+  box-shadow: 0 0 8px var(--ok);
+  animation: none;
+}
+
+@keyframes edlsc-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.38; transform: scale(0.84); }
+}
+
+/* Top-right telemetry readouts */
+.edlsc-metrics {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.edlsc-stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 10px;
+  background: color-mix(in srgb, var(--bg-void) 80%, transparent);
+  border: 1px solid var(--line);
+  border-radius: var(--st-radius);
+  font-size: max(12px, var(--st-size-label));
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.edlsc-stat-k {
+  color: var(--tx-dim);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 12px;
+}
+
+.edlsc-stat-v {
+  font-family: var(--st-font-mono);
+  color: var(--amber);
+  font-weight: 700;
+  font-size: max(13px, var(--st-size-label));
+}
+
+.edlsc-stat.is-alt .edlsc-stat-v {
+  color: var(--cyan);
+}
+
+.edlsc-stat-u {
+  font-family: var(--st-font-mono);
+  color: var(--tx-soft);
+  font-size: 12px;
+}
+
+/* Bottom corners */
+.edlsc-subtag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 9px;
+  background: color-mix(in srgb, var(--bg-void) 74%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  border-radius: var(--st-radius);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tx-soft);
+}
+
+.edlsc-subtag strong {
+  color: var(--tx-bright);
+  font-weight: 600;
+}
+
+.edlsc-cam {
+  padding: 4px 9px;
+  background: color-mix(in srgb, var(--bg-void) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line-hair) 90%, transparent);
+  border-radius: var(--st-radius);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tx-dim);
+  transition: border-color var(--st-dur-fast) var(--st-ease-out),
+              color var(--st-dur-fast) var(--st-ease-out);
+}
+
+.edlsc.is-blackout .edlsc-cam {
+  border-color: color-mix(in srgb, var(--fail) 65%, var(--line));
+  background: color-mix(in srgb, var(--fail) 16%, var(--bg-void));
+  color: var(--amber);
+}
+
+/* Respect reduced motion & game motion-off toggle */
+html.motion-off .edlsc-dot,
+html.motion-off .edlsc-cam {
+  animation: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edlsc-dot,
+  .edlsc-cam {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* Responsive tightening on narrow screens */
+@media (max-width: 620px) {
+  .edlsc {
+    aspect-ratio: 16 / 9;
+    min-height: 200px;
+  }
+
+  .edlsc-hud {
+    padding: 8px 10px;
+  }
+
+  .edlsc-cam {
+    display: none;
+  }
+}

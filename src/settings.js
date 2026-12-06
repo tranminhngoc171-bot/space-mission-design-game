@@ -20,6 +20,7 @@ export const DEFAULTS = {
   volume: 80,          // 0 tới 100
   quality: 'auto',     // auto | high | low
   motion: true,
+  highContrast: false,
   textSize: 100,       // phần trăm, 90 tới 130
 };
 
@@ -68,4 +69,5 @@ export function applySettings() {
   root.dataset.motion = state.motion ? 'on' : 'off';
   root.style.setProperty('--st-scale', state.textSize / 100);
   root.classList.toggle('motion-off', !state.motion || state.quality === 'low');
+  root.classList.toggle('hc-on', !!state.highContrast);
 }

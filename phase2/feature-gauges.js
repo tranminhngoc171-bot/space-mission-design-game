@@ -33,9 +33,12 @@
      - đường dẫn lấy bằng new URL('.', import.meta.url).href
      - không dấu gạch dài trong chuỗi hiển thị
      - song ngữ Việt và Anh, chuỗi giữ trong chính file này
-     - màu lấy từ ../src/css/tokens.css, không hardcode
+     - màu lấy từ ../css/tokens.css, không hardcode
      - vùng bấm tối thiểu 44px, tôn trọng chế độ giảm chuyển động
    ============================================================ */
+
+import { playUiToggle, playUiConfirm } from '../ui-sfx.js';
+import { getSettings } from '../settings.js';
 
 const BASE = new URL('.', import.meta.url).href;
 
@@ -64,6 +67,7 @@ const T = {
     switchesTitle: 'Cam kết tuân thủ',
     switchesTitleEn: 'Compliance commitments',
     switchesSub: 'Hai giấy tờ bắt buộc trước khi rời bệ phóng',
+    switchesSubSingle: 'Một chốt an toàn bắt buộc trước khi rời bệ phóng',
     sterilizeName: 'Khử trùng tàu vũ trụ',
     sterilizeNasa: 'Planetary Protection',
     sterilizeWhy:
@@ -76,11 +80,24 @@ const T = {
     off: 'Chưa bật',
     launch: 'PHÓNG TÀU',
     launchEn: 'LAUNCH MISSION',
+    countdownSub: 'ĐÁNH LỬA ĐỘNG CƠ · BẤM LẠI ĐỂ BỎ QUA',
+    countdownSkipSub: 'BẤM LẠI ĐỂ PHÓNG NGAY',
+    countdownLiftoff: 'KHỞI PHÓNG!',
+    padIgnition: 'ĐÁNH LỬA · {t}',
     ready: 'Đủ điều kiện phóng. Bấm nút để rời bệ phóng.',
     blockedRedOne: 'Còn 1 mục đỏ chưa xử lý',
     blockedRedMany: 'Còn {n} mục đỏ chưa xử lý',
     blockedSterilize: 'Cần bật Khử trùng tàu vũ trụ',
     blockedRtg: 'Cần bật Giấy phép an toàn pin hạt nhân',
+    blockedRatio: 'Cần ít nhất 80% tiêu chí đạt xanh để phóng an toàn (hiện {pct}%)',
+    forceLaunch: 'Cưỡng chế phóng (rủi ro cao)',
+    forceConfirmTitle: 'Xác nhận cưỡng chế phóng?',
+    forceConfirmBody: 'Còn {n} mục đỏ chưa xử lý. Cưỡng chế phóng bỏ qua chốt an toàn có thể gây trượt quỹ đạo, mất liên lạc hoặc binh biến.',
+    forceConfirmYes: 'Xác nhận cưỡng chế phóng',
+    forceConfirmCancel: 'Quay lại kiểm tra',
+    budgetLabel: 'Ngân sách còn dư',
+    budgetOk: 'Còn {rem} / {cap} triệu USD ({pct}%)',
+    budgetOver: 'Vượt trần {over} triệu USD',
     riskBanner:
       'Thiết kế này đủ điều kiện rời bệ phóng, nhưng chưa chắc sống sót. Có {n} chỉ số chỉ ở mức sát ngưỡng.',
     riskBannerOne:
@@ -111,6 +128,7 @@ const T = {
     switchesTitle: 'Compliance commitments',
     switchesTitleEn: 'Compliance commitments',
     switchesSub: 'Two papers required before leaving the pad',
+    switchesSubSingle: 'One mandatory safety interlock before liftoff',
     sterilizeName: 'Spacecraft sterilization',
     sterilizeNasa: 'Planetary Protection',
     sterilizeWhy:
@@ -123,11 +141,24 @@ const T = {
     off: 'Off',
     launch: 'PHÓNG TÀU',
     launchEn: 'LAUNCH MISSION',
+    countdownSub: 'MAIN ENGINE START · CLICK AGAIN TO SKIP',
+    countdownSkipSub: 'CLICK AGAIN TO LAUNCH NOW',
+    countdownLiftoff: 'LIFTOFF!',
+    padIgnition: 'IGNITION · {t}',
     ready: 'Cleared for launch. Press the button to leave the pad.',
     blockedRedOne: '1 red item is still unresolved',
     blockedRedMany: '{n} red items are still unresolved',
     blockedSterilize: 'Turn on Spacecraft sterilization',
     blockedRtg: 'Turn on the Nuclear battery safety licence',
+    blockedRatio: 'At least 80% green criteria required for safe launch (currently {pct}%)',
+    forceLaunch: 'Force launch (high risk)',
+    forceConfirmTitle: 'Confirm force launch?',
+    forceConfirmBody: '{n} red item(s) remain unresolved. Forcing launch past safety aborts risks missing Mars orbit, losing comms, or crew mutiny.',
+    forceConfirmYes: 'Confirm force launch',
+    forceConfirmCancel: 'Back to review',
+    budgetLabel: 'Budget remaining',
+    budgetOk: '{rem} / {cap} M USD left ({pct}%)',
+    budgetOver: 'Over cap by {over} M USD',
     riskBanner:
       'This design is cleared to leave the pad, but it may not survive. {n} readings sit right at the threshold.',
     riskBannerOne:
@@ -290,7 +321,9 @@ function readMotion() {
 
 function currentLang() {
   try {
-    const lang = (document.documentElement.getAttribute('lang') || 'vi').toLowerCase();
+    const attr = document.documentElement.getAttribute('lang');
+    const stored = (!attr && typeof localStorage !== 'undefined') ? localStorage.getItem('smdg.lang') : null;
+    const lang = (attr || stored || 'vi').toLowerCase();
     return lang.indexOf('vi') === 0 ? 'vi' : 'en';
   } catch {
     return 'vi';
@@ -367,7 +400,22 @@ export function mountGaugePanel({ container, engine, onLaunch } = {}) {
   const root = document.createElement('section');
   root.className = 'fg-panel';
   root.setAttribute('aria-label', t('gaugesTitle'));
+  const padBannerUrl = new URL('./assets/art/launchpad-night-banner.webp', import.meta.url).href;
   root.innerHTML = `
+    <div class="fg-pad-hero">
+      <img class="fg-pad-img" src="${padBannerUrl}" alt="" width="960" height="540" loading="lazy" decoding="async">
+      <div class="fg-pad-scrim" aria-hidden="true"></div>
+      <div class="fg-pad-flare" aria-hidden="true"></div>
+      <div class="fg-pad-countdown" data-pad-countdown hidden>
+        <strong class="fg-pad-tminus" data-pad-tminus>T-00:00:03</strong>
+        <span class="fg-pad-csub" data-pad-csub></span>
+      </div>
+      <div class="fg-pad-hud">
+        <span class="fg-pad-tag mono">PAD 39A · HORIZON-IV</span>
+        <strong class="fg-pad-status" data-pad-status></strong>
+      </div>
+    </div>
+
     <div class="fg-note" role="note">
       <svg class="fg-note-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor"
            stroke-width="1.5" aria-hidden="true">
@@ -387,6 +435,11 @@ export function mountGaugePanel({ container, engine, onLaunch } = {}) {
 
     <div class="fg-gauges" role="group"></div>
 
+    <div class="fg-budget" hidden>
+      <span class="fg-budget-k"></span>
+      <strong class="fg-budget-v"></strong>
+    </div>
+
     <div class="fg-switches">
       <h4 class="fg-sw-title"><span></span><em></em></h4>
       <p class="fg-sw-sub"></p>
@@ -405,16 +458,25 @@ export function mountGaugePanel({ container, engine, onLaunch } = {}) {
           <path d="M5.7 7.2V5.1a2.3 2.3 0 0 1 4.6 0v2.1"></path>
         </svg>
       </button>
+      <button type="button" class="fg-force-btn" hidden></button>
       <p class="fg-block-msg" id="fg-block-msg" role="status" aria-live="polite"></p>
     </div>
   `;
   container.appendChild(root);
 
+  const padHero = root.querySelector('.fg-pad-hero');
+  const countdownEl = root.querySelector('[data-pad-countdown]');
+  const countdownTminusEl = root.querySelector('[data-pad-tminus]');
+  const countdownSubEl = root.querySelector('[data-pad-csub]');
   const gaugesEl = root.querySelector('.fg-gauges');
+  const budgetEl = root.querySelector('.fg-budget');
+  const budgetKeyEl = root.querySelector('.fg-budget-k');
+  const budgetValEl = root.querySelector('.fg-budget-v');
   const swListEl = root.querySelector('.fg-sw-list');
   const swNoteEl = root.querySelector('.fg-sw-note');
   const riskEl = root.querySelector('.fg-risk');
   const launchBtn = root.querySelector('.fg-launch-btn');
+  const forceBtn = root.querySelector('.fg-force-btn');
   const blockMsg = root.querySelector('.fg-block-msg');
 
   /* ---------- dựng bốn đồng hồ một lần, refresh chỉ đổi giá trị ---------- */
@@ -601,6 +663,31 @@ export function mountGaugePanel({ container, engine, onLaunch } = {}) {
     return counts;
   }
 
+  function renderBudget(state) {
+    if (!budgetEl || !budgetKeyEl || !budgetValEl) return;
+    const tot = (state && state.totals) || {};
+    const g = (state && state.gauges) || {};
+    if (!Number.isFinite(tot.budgetMusd)) {
+      budgetEl.hidden = true;
+      return;
+    }
+    const cap = tot.budgetMusd;
+    const rem = Number.isFinite(tot.budgetRemainingMusd) ? tot.budgetRemainingMusd : (cap - (tot.costMusd || 0));
+    const remPct = Number.isFinite(tot.budgetRemainingPct) ? tot.budgetRemainingPct : (cap > 0 ? (rem / cap) * 100 : 0);
+    const bgStatus = (g.budget && g.budget.status) || (rem < 0 ? 'fail' : remPct < 4 ? 'warn' : 'ok');
+    budgetEl.hidden = false;
+    budgetEl.classList.remove('is-ok', 'is-warn', 'is-fail');
+    budgetEl.classList.add('is-' + bgStatus);
+    budgetKeyEl.textContent = t('budgetLabel');
+    budgetValEl.textContent = rem >= 0
+      ? fill(t('budgetOk'), {
+        rem: Math.round(rem).toLocaleString(),
+        cap: Math.round(cap).toLocaleString(),
+        pct: remPct.toFixed(1),
+      })
+      : fill(t('budgetOver'), { over: Math.round(-rem).toLocaleString() });
+  }
+
   function renderLaunch(state) {
     const comp = (state && state.compliance) || {};
     const nuclear = hasNuclearPower(state);
@@ -614,14 +701,24 @@ export function mountGaugePanel({ container, engine, onLaunch } = {}) {
     }
     if (!comp.sterilized) missing.push(t('blockedSterilize'));
     if (nuclear && !comp.rtg_approved) missing.push(t('blockedRtg'));
+    if (counts.red === 0 && comp.sterilized && (!nuclear || comp.rtg_approved) && total > 0 && greenRatio < 0.8) {
+      missing.push(fill(t('blockedRatio'), { pct: Math.round(greenRatio * 100) }));
+    }
 
-    const blocked = missing.length > 0 || greenRatio < 0.8;
-    launchBtn.disabled = blocked || launching;
-    launchBtn.classList.toggle('is-ready', !blocked);
-    launchBtn.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+    const blocked = missing.length > 0 || (total > 0 && greenRatio < 0.8);
+    launchBtn.disabled = countdownActive ? false : (blocked || launching);
+    launchBtn.classList.toggle('is-ready', !blocked || countdownActive);
+    launchBtn.classList.toggle('is-counting', countdownActive);
+    launchBtn.setAttribute('aria-disabled', (!countdownActive && blocked) ? 'true' : 'false');
 
-    if (launching) {
-      blockMsg.textContent = '';
+    if (forceBtn) {
+      forceBtn.hidden = counts.red === 0 || launching || countdownActive;
+      forceBtn.disabled = launching;
+      forceBtn.textContent = t('forceLaunch');
+    }
+
+    if (launching || countdownActive) {
+      blockMsg.textContent = countdownActive ? t('countdownSkipSub') : '';
       blockMsg.classList.remove('is-block');
     } else if (blocked) {
       blockMsg.textContent = missing.join('. ');
@@ -649,8 +746,77 @@ export function mountGaugePanel({ container, engine, onLaunch } = {}) {
 
   let lastState = null;
   let launching = false;
+  let countdownActive = false;
+  let pendingForceLaunch = false;
+  let countdownTimers = [];
+  let currentStepLabel = 'T-00:00:03';
+  let rocketAudio = null;
   let destroyed = false;
   let motionOn = readMotion();
+
+  function clearCountdownTimers() {
+    countdownTimers.forEach((id) => clearTimeout(id));
+    countdownTimers = [];
+  }
+
+  function stopRocketSfx(fade = false) {
+    if (!rocketAudio) return;
+    const audio = rocketAudio;
+    rocketAudio = null;
+    if (!fade) {
+      try {
+        audio.pause();
+        audio.currentTime = 0;
+      } catch { /* bỏ qua */ }
+      return;
+    }
+    try {
+      const startVol = audio.volume || 0;
+      let step = 0;
+      const iv = setInterval(() => {
+        step += 1;
+        if (step >= 6) {
+          clearInterval(iv);
+          try { audio.pause(); } catch { /* bỏ qua */ }
+          return;
+        }
+        try { audio.volume = Math.max(0, startVol * (1 - step / 6)); } catch { /* bỏ qua */ }
+      }, 75);
+    } catch {
+      try { audio.pause(); } catch { /* bỏ qua */ }
+    }
+  }
+
+  function playRocketLaunchSfx() {
+    try {
+      let sfxOn = true;
+      let rawVol = 80;
+      const s = typeof getSettings === 'function' ? getSettings() : null;
+      if (s) {
+        sfxOn = s.sfx !== false;
+        if (Number.isFinite(Number(s.volume))) rawVol = Number(s.volume);
+      }
+      if (typeof localStorage !== 'undefined') {
+        const raw = localStorage.getItem('smdg.settings');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.sfx === 'boolean') sfxOn = parsed.sfx;
+          if (parsed && Number.isFinite(Number(parsed.volume))) rawVol = Number(parsed.volume);
+        }
+      }
+      if (!sfxOn || rawVol <= 0 || typeof Audio === 'undefined') return;
+      const gain = Math.max(0, Math.min(1, (rawVol / 100) * 0.36));
+      if (gain <= 0) return;
+      stopRocketSfx(false);
+      const sfxUrl = new URL('../assets/audio/sfx/rocket-launch.mp3', import.meta.url).href;
+      rocketAudio = new Audio(sfxUrl);
+      rocketAudio.volume = gain;
+      const p = rocketAudio.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {
+      /* trình duyệt chặn tự phát âm thanh thì bỏ qua an toàn */
+    }
+  }
 
   function render() {
     if (destroyed) return;
@@ -658,25 +824,218 @@ export function mountGaugePanel({ container, engine, onLaunch } = {}) {
     motionOn = readMotion();
     const state = readState(engine);
     lastState = state;
+    const nuclear = hasNuclearPower(state);
 
     root.querySelector('.fg-note-vi').textContent = T.vi.noteText;
     root.querySelector('.fg-note-en').textContent = T.en.noteText;
-    root.querySelector('.fg-title-vi').textContent = T.vi.gaugesTitle;
+    root.querySelector('.fg-title-vi').textContent = t('gaugesTitle');
     root.querySelector('.fg-title-en').textContent = T.en.gaugesTitleEn;
-    root.querySelector('.fg-sw-title span').textContent = T.vi.switchesTitle;
+    root.querySelector('.fg-sw-title span').textContent = t('switchesTitle');
     root.querySelector('.fg-sw-title em').textContent = T.en.switchesTitleEn;
-    root.querySelector('.fg-sw-sub').textContent = T.vi.switchesSub;
-    root.querySelector('.fg-launch-label').textContent = T.vi.launch;
-    root.querySelector('.fg-launch-sub').textContent = T.en.launchEn;
+    root.querySelector('.fg-sw-sub').textContent = nuclear ? t('switchesSub') : t('switchesSubSingle');
+    root.querySelector('.fg-launch-label').textContent = t('launch');
+    root.querySelector('.fg-launch-sub').textContent = countdownActive ? t('countdownSkipSub') : t('launchEn');
 
     const values = gaugeValues(state, engine);
     for (const view of gaugeViews) paintGauge(view, values[view.def.key]);
 
+    renderBudget(state);
     renderSwitches(state);
     renderLaunch(state);
+    if (countdownActive && countdownSubEl) {
+      countdownSubEl.textContent = t('countdownSub');
+    }
+    const padSt = root.querySelector('[data-pad-status]');
+    if (padSt) {
+      if (countdownActive) {
+        padSt.textContent = fill(t('padIgnition'), { t: currentStepLabel });
+        padSt.classList.add('is-go');
+      } else {
+        const okGo = launchBtn && !launchBtn.disabled;
+        padSt.textContent = okGo
+          ? (lang === 'en' ? 'GO FOR LAUNCH · T-00:00:10' : 'SẴN SÀNG PHÓNG · T-00:00:10')
+          : (lang === 'en' ? 'HOLD · AWAITING FLIGHT CLEARANCE' : 'GIỮ LỆNH · CHỜ CHỐT AN TOÀN');
+        padSt.classList.toggle('is-go', Boolean(okGo));
+      }
+    }
   }
 
   /* ---------- sự kiện ---------- */
+
+  let activeConfirm = null;
+
+  function closeForceConfirm() {
+    if (!activeConfirm) return;
+    const c = activeConfirm;
+    activeConfirm = null;
+    document.removeEventListener('keydown', c.onKey, true);
+    c.el.remove();
+    if (forceBtn && forceBtn.isConnected && !forceBtn.hidden) {
+      forceBtn.focus({ preventScroll: true });
+    }
+  }
+
+  function openForceConfirm(redCount) {
+    closeForceConfirm();
+    const dlg = document.createElement('div');
+    dlg.className = 'fg-confirm';
+    dlg.setAttribute('role', 'alertdialog');
+    dlg.setAttribute('aria-modal', 'true');
+    dlg.setAttribute('aria-labelledby', 'fg-confirm-t');
+    dlg.setAttribute('aria-describedby', 'fg-confirm-d');
+    dlg.innerHTML = `
+      <div class="fg-confirm-scrim" data-cancel></div>
+      <div class="fg-confirm-panel">
+        <h4 class="fg-confirm-title" id="fg-confirm-t">${esc(t('forceConfirmTitle'))}</h4>
+        <p class="fg-confirm-body" id="fg-confirm-d">${esc(fill(t('forceConfirmBody'), { n: redCount }))}</p>
+        <div class="fg-confirm-acts">
+          <button type="button" class="fg-confirm-cancel" data-cancel>${esc(t('forceConfirmCancel'))}</button>
+          <button type="button" class="fg-confirm-yes" data-yes>${esc(t('forceConfirmYes'))}</button>
+        </div>
+      </div>
+    `;
+    const onKey = (ev) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeForceConfirm();
+      }
+    };
+    dlg.addEventListener('click', (ev) => {
+      if (ev.target.closest('[data-cancel]')) {
+        closeForceConfirm();
+      } else if (ev.target.closest('[data-yes]')) {
+        closeForceConfirm();
+        executeForceLaunch();
+      }
+    });
+    document.addEventListener('keydown', onKey, true);
+    root.appendChild(dlg);
+    activeConfirm = { el: dlg, onKey };
+    const cancelBtn = dlg.querySelector('.fg-confirm-cancel');
+    if (cancelBtn) cancelBtn.focus({ preventScroll: true });
+  }
+
+  function resetCountdownUi() {
+    clearCountdownTimers();
+    countdownActive = false;
+    if (padHero) padHero.classList.remove('is-igniting', 'is-liftoff');
+    if (countdownEl) {
+      countdownEl.hidden = true;
+      countdownEl.classList.remove('is-liftoff');
+    }
+  }
+
+  function commitLaunch(forceMode) {
+    if (destroyed || launching) return;
+    resetCountdownUi();
+    const state = readState(engine);
+    launching = true;
+    launchBtn.classList.add('is-firing');
+    renderLaunch(state);
+
+    let result = null;
+    if (typeof engine.launchMission === 'function') {
+      try {
+        result = forceMode ? engine.launchMission({ force: true }) : engine.launchMission();
+      } catch {
+        result = null;
+      }
+    }
+    launching = false;
+    launchBtn.classList.remove('is-firing');
+
+    if (result && result.ok && typeof onLaunch === 'function') {
+      onLaunch();
+      if (!destroyed) render();
+    } else {
+      stopRocketSfx(false);
+      render();
+      if (forceMode && result && (result.messageVi || result.messageEn)) {
+        blockMsg.textContent = lang === 'en' ? (result.messageEn || result.messageVi) : (result.messageVi || result.messageEn);
+        blockMsg.classList.add('is-block');
+      }
+    }
+  }
+
+  function startPadCountdown(forceMode) {
+    motionOn = readMotion();
+    if (!motionOn) {
+      commitLaunch(forceMode);
+      return;
+    }
+
+    clearCountdownTimers();
+    countdownActive = true;
+    pendingForceLaunch = Boolean(forceMode);
+    currentStepLabel = 'T-00:00:03';
+
+    if (padHero) {
+      padHero.classList.add('is-igniting');
+      padHero.classList.remove('is-liftoff');
+    }
+    if (countdownEl) {
+      countdownEl.hidden = false;
+      countdownEl.classList.remove('is-liftoff');
+    }
+    if (countdownTminusEl) countdownTminusEl.textContent = currentStepLabel;
+    if (countdownSubEl) countdownSubEl.textContent = t('countdownSub');
+
+    playRocketLaunchSfx();
+    try { playUiToggle(true); } catch { /* bỏ qua */ }
+    try { window.__smdgShake?.('light'); } catch { /* bỏ qua */ }
+    render();
+
+    const setStep = (label, isLiftoffStep) => {
+      if (destroyed || !countdownActive) return;
+      currentStepLabel = label;
+      if (countdownTminusEl) countdownTminusEl.textContent = label;
+      const padSt = root.querySelector('[data-pad-status]');
+      if (padSt) padSt.textContent = fill(t('padIgnition'), { t: label });
+      if (isLiftoffStep) {
+        if (padHero) padHero.classList.add('is-liftoff');
+        if (countdownEl) countdownEl.classList.add('is-liftoff');
+        try { playUiConfirm(); } catch { /* bỏ qua */ }
+        try { window.__smdgShake?.('light'); } catch { /* bỏ qua */ }
+      } else {
+        try { playUiToggle(true); } catch { /* bỏ qua */ }
+      }
+    };
+
+    countdownTimers.push(setTimeout(() => setStep('T-00:00:02', false), 800));
+    countdownTimers.push(setTimeout(() => {
+      setStep('T-00:00:01', false);
+      try { window.__smdgShake?.('light'); } catch { /* bỏ qua */ }
+    }, 1600));
+    countdownTimers.push(setTimeout(() => setStep(t('countdownLiftoff'), true), 2150));
+    countdownTimers.push(setTimeout(() => {
+      if (!destroyed && countdownActive) commitLaunch(pendingForceLaunch);
+    }, 2400));
+  }
+
+  function executeForceLaunch() {
+    if (launching) return;
+    if (countdownActive) {
+      commitLaunch(pendingForceLaunch);
+      return;
+    }
+    const state = readState(engine);
+    const counts = statusesOf(state);
+    if (counts.red <= 0) return;
+    startPadCountdown(true);
+  }
+
+  function onForceClick() {
+    if (launching) return;
+    if (countdownActive) {
+      commitLaunch(pendingForceLaunch);
+      return;
+    }
+    const state = readState(engine);
+    const counts = statusesOf(state);
+    if (counts.red <= 0) return;
+    openForceConfirm(counts.red);
+  }
 
   function onSwitchClick(ev) {
     const btn = ev.target.closest('.fg-sw');
@@ -684,6 +1043,7 @@ export function mountGaugePanel({ container, engine, onLaunch } = {}) {
     if (!engine || typeof engine.updateCompliance !== 'function') return;
     const key = btn.dataset.key;
     const value = btn.dataset.value !== '1';
+    try { playUiToggle(value); } catch { /* bỏ qua */ }
     /* Đổi ngay trên DOM cho phản hồi tức thì, engine phát
        state:changed rồi vẽ lại khớp sự thật. */
     btn.dataset.value = value ? '1' : '0';
@@ -694,25 +1054,27 @@ export function mountGaugePanel({ container, engine, onLaunch } = {}) {
   }
 
   function onLaunchClick() {
-    if (launchBtn.disabled || launching) return;
-    launching = true;
-    launchBtn.classList.add('is-firing');
-    let result = null;
-    if (typeof engine.launchMission === 'function') {
-      try {
-        result = engine.launchMission();
-      } catch {
-        result = null;
-      }
+    if (countdownActive) {
+      commitLaunch(pendingForceLaunch);
+      return;
     }
-    launching = false;
-    launchBtn.classList.remove('is-firing');
-    if (result && result.ok && typeof onLaunch === 'function') onLaunch();
-    render();
+    if (launchBtn.disabled || launching) return;
+    startPadCountdown(false);
   }
+
+  function onCountdownSkipClick() {
+    if (countdownActive) {
+      commitLaunch(pendingForceLaunch);
+    }
+  }
+
+  const onLangEvent = () => render();
+  document.addEventListener('phase2:lang', onLangEvent);
 
   swListEl.addEventListener('click', onSwitchClick);
   launchBtn.addEventListener('click', onLaunchClick);
+  if (forceBtn) forceBtn.addEventListener('click', onForceClick);
+  if (countdownEl) countdownEl.addEventListener('click', onCountdownSkipClick);
 
   /* ---------- nghe engine ---------- */
 
@@ -735,10 +1097,16 @@ export function mountGaugePanel({ container, engine, onLaunch } = {}) {
     refresh: render,
     destroy() {
       destroyed = true;
+      resetCountdownUi();
+      stopRocketSfx(true);
+      closeForceConfirm();
+      document.removeEventListener('phase2:lang', onLangEvent);
       unsubs.forEach((u) => { try { u(); } catch { /* bỏ qua */ } });
       unsubs = [];
       swListEl.removeEventListener('click', onSwitchClick);
       launchBtn.removeEventListener('click', onLaunchClick);
+      if (forceBtn) forceBtn.removeEventListener('click', onForceClick);
+      if (countdownEl) countdownEl.removeEventListener('click', onCountdownSkipClick);
       root.remove();
     },
   };

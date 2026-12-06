@@ -24,11 +24,9 @@
    ============================================================ */
 
 import { getLang } from './i18n.js';
-/* Cài đặt nằm ở settings.js, KHÔNG phải i18n.js. Import nhầm chỗ này
-   làm cả module true-ending.js không nạp được (SyntaxError: i18n.js
-   không export getSettings), và engine Giai đoạn 2 rơi về bảng tổng
-   kết đơn giản — mất nguyên màn kết thúc đẹp nhất của game. */
 import { getSettings } from './settings.js';
+import { recordEnding } from './achievements.js';
+import { downloadMissionPatch } from './mission-patch.js';
 
 const BASE_URL = new URL('.', import.meta.url).href;
 
@@ -62,28 +60,43 @@ const TEXT = {
     rankHow: 'Xếp hạng dựa trên số Sol đã sống, ngân sách còn dư và biên an toàn của bốn đồng hồ đo.',
     whyTitle: 'VÌ SAO KẾT QUẢ NÀY',
     whySolsGood: 'Bạn giữ đoàn sống {n} Sol, trong hạn mức {cap} Sol mà NASA định cho một kíp cứu hộ. Thời gian là thứ đắt nhất trên Sao Hỏa: cứ thêm một Sol là thêm một chu kỳ tiêu hao oxy, nước và thức ăn.',
-    whySolsBad: 'Bạn cần {n} Sol để xong việc, vượt hạn mức {cap} Sol. Phần dôi ra không chỉ là thời gian — nó là oxy, nước và calo bị đốt thêm mỗi ngày, và là rủi ro bão bụi tích tụ.',
+    whySolsBad: 'Bạn cần {n} Sol để xong việc, vượt hạn mức {cap} Sol. Phần dôi ra không chỉ là thời gian, mà còn là oxy, nước và calo bị đốt thêm mỗi ngày cùng rủi ro bão bụi tích tụ.',
     whyBudgetGood: 'Bạn còn {pct}% ngân sách. Dự án thật của NASA bị cắt khi vượt trần chi phí, nên giữ dư là điều kiện sống còn chứ không phải điểm cộng thẩm mỹ.',
     whyBudgetBad: 'Bạn chỉ còn {pct}% ngân sách, dưới mức an toàn {cap}%. Một sứ mệnh không có dự phòng thì mọi hỏng hóc nhỏ đều thành thảm hoạ, vì không còn tiền để phóng bù hay chế tạo lại linh kiện.',
-    whyGaugeGood: 'Cả {n} đồng hồ đo chính đều nằm trong vùng xanh: khối lượng, nguồn điện và liên lạc đều còn biên an toàn.',
-    whyGaugeBad: 'Có {red} đồng hồ đo ở vùng đỏ. Một hệ thống đỏ nghĩa là nó đã chạm ngưỡng giới hạn — trong thiết kế thật, đó là lý do bị loại ở vòng duyệt.',
-    whyGaugePart: 'Chỉ {n} trên 3 đồng hồ đo đạt vùng xanh. Còn thiếu biên an toàn ở hệ thống còn lại, nghĩa là thiết kế vừa đủ chạy nhưng không đủ dư để chịu sai số.',
-    whyMassNote: 'Tàu của bạn nặng {mass} kg. Curiosity là 899 kg, Perseverance là 1.025 kg — mỗi kg thêm vào đều làm tên lửa đắt hơn và ăng-ten liên lạc yếu đi.',
+    whyGaugeGood: 'Cả {n} đồng hồ đo chính đều nằm trong vùng xanh: thời gian, khối lượng, nguồn điện và liên lạc đều còn biên an toàn.',
+    whyGaugeBad: 'Có {red} đồng hồ đo ở vùng đỏ. Một hệ thống đỏ nghĩa là nó đã chạm ngưỡng giới hạn; trong thiết kế thật, đó là lý do bị loại ở vòng duyệt.',
+    whyGaugePart: 'Chỉ {n} trên {total} đồng hồ đo đạt vùng xanh. Còn thiếu biên an toàn ở hệ thống còn lại, nghĩa là thiết kế vừa đủ chạy nhưng không đủ dư để chịu sai số.',
+    whyMassNote: 'Tàu HORIZON-IV của bạn nặng {mass} kg. Curiosity là 899 kg, Perseverance là 1.025 kg; mỗi kg thêm vào đều làm tên lửa đắt hơn và ăng-ten liên lạc yếu đi.',
     whyNoData: 'Một số chỉ số không đọc được từ dữ liệu ván chơi, nên phần phân tích này chỉ dựa trên những gì đo được.',
     statSols: 'Sol đã sống',
     statBudget: 'Ngân sách còn dư',
+    statMissionCost: 'Chi phí sứ mệnh',
     statMass: 'Khối lượng tàu',
     statFlight: 'Thời gian bay',
     compareTitle: 'ĐỐI CHIẾU KỸ THUẬT',
-    compareSub: 'Cấu hình của bạn đặt cạnh ba tàu thám hiểm Sao Hỏa có thật.',
-    compareYours: 'Thiết kế của bạn',
+    compareSub: 'Bốn thông số cốt lõi của HORIZON-IV đặt cạnh các tàu thám hiểm Sao Hỏa có thật.',
+    compareCol0: 'Thông số',
+    compareYours: 'HORIZON-IV (bạn)',
     compareReal: 'Tàu có thật',
+    cmpMetricMass: 'Khối lượng tàu',
+    cmpMetricPower: 'Nguồn điện',
+    cmpMetricLanding: 'Phương thức hạ cánh',
+    cmpMetricTime: 'Thời gian bay',
+    cmpYoursSolar: 'Pin mặt trời ROSA',
+    cmpYoursRtg: 'Pin hạt nhân MMRTG (110 W)',
+    cmpYoursEdlOn: 'Dù giảm tốc + động cơ hãm + radar EDL',
+    cmpYoursEdlOff: 'Hạ cánh không radar EDL',
+    cmpRealMass: 'Curiosity: 899 kg · Perseverance: 1.025 kg · MAVEN: 903 kg',
+    cmpRealPower: 'Curiosity & Perseverance: MMRTG (110 W) · MAVEN: pin mặt trời',
+    cmpRealLanding: 'Curiosity & Perseverance: Cần cẩu trên không · MAVEN: bay quỹ đạo',
+    cmpRealTime: 'Perseverance: 203 ngày · Curiosity: 253 ngày · MAVEN: 308 ngày',
     curiosity: 'Curiosity',
     perseverance: 'Perseverance',
     maven: 'MAVEN',
     curiosityFact: '899 kg · hạ cánh bằng cần cẩu trên không · pin hạt nhân RTG',
     perseveranceFact: '1.025 kg · hạ cánh bằng cần cẩu trên không · pin hạt nhân RTG',
     mavenFact: '903 kg · bay theo quỹ đạo · pin mặt trời',
+    patchBtn: 'Tải huy hiệu PNG',
     restart: 'Chơi lại sứ mệnh mới',
     exit: 'Về menu chính',
     sol: 'Sol',
@@ -105,28 +118,43 @@ const TEXT = {
     rankHow: 'Rank comes from the Sols survived, the budget left and the safety margins on all four gauges.',
     whyTitle: 'WHY THIS OUTCOME',
     whySolsGood: 'You kept the crew alive {n} Sols, inside the {cap}-Sol window NASA allows a rescue crew. Time is the scarcest resource on Mars: every extra Sol burns another cycle of oxygen, water and food.',
-    whySolsBad: 'You needed {n} Sols, past the {cap}-Sol window. The overrun is not just calendar time — it is oxygen, water and calories burned every extra day, plus the dust-storm risk that piles up.',
+    whySolsBad: 'You needed {n} Sols, past the {cap}-Sol window. The overrun is not just calendar time; it is oxygen, water and calories burned every extra day, plus the dust-storm risk that piles up.',
     whyBudgetGood: 'You kept {pct}% of the budget. Real NASA projects get cancelled when they breach cost caps, so headroom is survival, not a cosmetic bonus.',
     whyBudgetBad: 'Only {pct}% of budget left, under the {cap}% safety floor. A mission with no reserve turns every small failure into a catastrophe, because there is no money for a reflight or a rebuilt part.',
-    whyGaugeGood: 'All {n} primary gauges sit in the green band: mass, power and comms all keep a safety margin.',
-    whyGaugeBad: '{red} gauge(s) in the red band. A red system has hit its hard limit — in real design reviews that is a disqualifier.',
-    whyGaugePart: 'Only {n} of 3 gauges reached green. The remaining system has no margin, meaning the design barely runs but cannot absorb error.',
-    whyMassNote: 'Your craft weighs {mass} kg. Curiosity is 899 kg, Perseverance is 1.025 kg — every extra kilogram makes the launch costlier and the comms link weaker.',
+    whyGaugeGood: 'All {n} primary gauges sit in the green band: time, mass, power and comms all keep a safety margin.',
+    whyGaugeBad: '{red} gauge(s) in the red band. A red system has hit its hard limit; in real design reviews that is a disqualifier.',
+    whyGaugePart: 'Only {n} of {total} gauges reached green. The remaining system has no margin, meaning the design barely runs but cannot absorb error.',
+    whyMassNote: 'Your HORIZON-IV craft weighs {mass} kg. Curiosity is 899 kg, Perseverance is 1,025 kg; every extra kilogram makes the launch costlier and the comms link weaker.',
     whyNoData: 'Some figures could not be read from this run, so this analysis only uses what was measurable.',
     statSols: 'Sols survived',
     statBudget: 'Budget left',
+    statMissionCost: 'Mission cost',
     statMass: 'Ship mass',
     statFlight: 'Flight time',
     compareTitle: 'TECHNICAL COMPARISON',
-    compareSub: 'Your configuration beside three real Mars explorers.',
-    compareYours: 'Your design',
+    compareSub: 'Four core HORIZON-IV metrics beside real Mars explorers.',
+    compareCol0: 'Metric',
+    compareYours: 'HORIZON-IV (yours)',
     compareReal: 'Real spacecraft',
+    cmpMetricMass: 'Craft mass',
+    cmpMetricPower: 'Power source',
+    cmpMetricLanding: 'Landing method',
+    cmpMetricTime: 'Transit time',
+    cmpYoursSolar: 'ROSA solar array',
+    cmpYoursRtg: 'MMRTG nuclear battery (110 W)',
+    cmpYoursEdlOn: 'Parachute + retro-burn + EDL radar',
+    cmpYoursEdlOff: 'Descent without EDL radar',
+    cmpRealMass: 'Curiosity: 899 kg · Perseverance: 1,025 kg · MAVEN: 903 kg',
+    cmpRealPower: 'Curiosity & Perseverance: MMRTG (110 W) · MAVEN: solar arrays',
+    cmpRealLanding: 'Curiosity & Perseverance: Sky Crane · MAVEN: orbital insertion',
+    cmpRealTime: 'Perseverance: 203 days · Curiosity: 253 days · MAVEN: 308 days',
     curiosity: 'Curiosity',
     perseverance: 'Perseverance',
     maven: 'MAVEN',
     curiosityFact: '899 kg · sky crane landing · RTG nuclear power',
     perseveranceFact: '1,025 kg · sky crane landing · RTG nuclear power',
     mavenFact: '903 kg · orbital insertion · solar arrays',
+    patchBtn: 'Download Patch PNG',
     restart: 'Play a new mission',
     exit: 'Back to main menu',
     sol: 'Sol',
@@ -237,13 +265,28 @@ function unduckMusic() {
   restoreMusic = null;
 }
 
-const fmt = (n) => String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const fmt = (n) => {
+  const v = Math.round(Number(n) || 0);
+  const sep = getLang() === 'en' ? ',' : '.';
+  return (v < 0 ? '-' : '') + String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+};
+
+const fmtDec = (n, digits = 1) => {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return '0';
+  const parts = Math.abs(v).toFixed(digits).split('.');
+  const sep = getLang() === 'en' ? ',' : '.';
+  const dec = getLang() === 'en' ? '.' : ',';
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, sep);
+  return (v < 0 ? '-' : '') + parts.join(dec);
+};
 
 /* ============================================================
    PHẦN A: CHÍN KHUNG
    ============================================================ */
 
 export function openTrueEnding({ container, stats, engine, onRestart, onExit } = {}) {
+  recordEnding('true_ending');
   injectCss();
   duckMusic();
 
@@ -473,16 +516,45 @@ export function openTrueEnding({ container, stats, engine, onRestart, onExit } =
 
 /* Ba tàu thám hiểm Sao Hỏa có thật. Chỉ nhắc tên sứ mệnh, tuyệt đối
    không dùng logo NASA theo yêu cầu bản quyền của đề bài. */
-const REAL_CRAFT = [
-  { key: 'curiosity' },
-  { key: 'perseverance' },
-  { key: 'maven' },
-];
+const GAUGE_KEYS = ['time', 'mass', 'power', 'comms'];
+
+function isGaugeGreen(g) {
+  if (g === null || g === undefined) return false;
+  if (typeof g === 'object' && typeof g.status === 'string') {
+    const st = g.status.toLowerCase();
+    return st === 'green' || st === 'ok' || st === 'pass';
+  }
+  if (typeof g === 'string') {
+    const st = g.toLowerCase();
+    return st === 'green' || st === 'ok' || st === 'pass';
+  }
+  const v = Number(g && g.value !== undefined ? g.value : g);
+  return Number.isFinite(v) && v >= 35;
+}
+
+function isGaugeRed(g) {
+  if (!g || typeof g !== 'object' || typeof g.status !== 'string') return false;
+  const st = g.status.toLowerCase();
+  return st === 'red' || st === 'fail' || st === 'danger';
+}
 
 /* Đọc số thật từ stats và engine. Thiếu nguồn nào thì trả null và
    giao diện in "chưa có số" thay vì bịa. */
-function readFacts(stats, engine) {
-  const out = { sols: null, budgetPct: null, budgetMusd: null, massKg: null, flightDays: null, gauges: null };
+export function readFacts(stats, engine) {
+  const out = {
+    sols: null,
+    budgetPct: null,
+    budgetMusd: null,
+    budgetTotalMusd: null,
+    costMusd: null,
+    massKg: null,
+    flightDays: null,
+    gauges: null,
+    powerId: null,
+    powerGenW: null,
+    edlId: null,
+    hasSelection: false,
+  };
   try {
     const s = stats && typeof stats.get === 'function' ? stats.get() : null;
     if (s) {
@@ -492,27 +564,60 @@ function readFacts(stats, engine) {
   } catch (e) {
     /* stats chưa sẵn sàng */
   }
+  /* Nếu gọi từ Phase 2 (stats = null), đọc bản lưu sinh tồn thật của Phase 1 trước. */
+  if (out.sols === null && typeof localStorage !== 'undefined') {
+    try {
+      const raw = localStorage.getItem('smdg.stats');
+      if (raw) {
+        const box = JSON.parse(raw);
+        const s = box && typeof box === 'object' && box.stats && typeof box.stats === 'object' ? box.stats : box;
+        if (s && typeof s === 'object') {
+          if (Number.isFinite(Number(s.day))) out.sols = Number(s.day);
+          else if (Number.isFinite(Number(s.totalMinutes))) out.sols = Math.floor(Number(s.totalMinutes) / 1440) + 1;
+        }
+      }
+    } catch (e) {
+      /* bỏ qua lỗi localStorage */
+    }
+  }
   try {
     const st = engine && typeof engine.getState === 'function' ? engine.getState() : null;
     if (st) {
       const totals = st.totals || {};
       if (Number.isFinite(totals.massKg)) out.massKg = totals.massKg;
-      if (Number.isFinite(totals.costMusd)) out.budgetMusd = totals.costMusd;
+      if (Number.isFinite(totals.costMusd)) out.costMusd = totals.costMusd;
       if (Number.isFinite(totals.daysToArrival)) out.flightDays = totals.daysToArrival;
+      if (Number.isFinite(totals.powerGenW)) out.powerGenW = totals.powerGenW;
       if (st.gauges) out.gauges = st.gauges;
-      if (Number.isFinite(st.budgetMusd)) out.budgetMusd = st.budgetMusd;
-      if (Number.isFinite(st.budgetRemainingPct)) out.budgetPct = st.budgetRemainingPct;
-      /* Số Sol đã sống: lấy từ engine khi nguồn stats không có.
-         Giai đoạn 2 gọi bảng tổng kết với stats = null, nên trước đây ô
-         'SOL ĐÃ SỐNG' luôn hiện chữ dự phòng dù engine có số thật.
-         Engine giữ solsRemaining (số Sol đồng đội còn sống được) và
-         solsToArrival (số Sol chuyến bay). Đã sống = 300 trừ còn lại
-         cộng số Sol đã bay, cùng đơn vị Sol nên cộng trừ trực tiếp. */
+
+      if (Number.isFinite(totals.budgetMusd)) out.budgetTotalMusd = totals.budgetMusd;
+      else if (Number.isFinite(st.budgetMusd)) out.budgetTotalMusd = st.budgetMusd;
+
+      if (Number.isFinite(totals.budgetRemainingMusd)) out.budgetMusd = totals.budgetRemainingMusd;
+      else if (Number.isFinite(st.budgetRemainingMusd)) out.budgetMusd = st.budgetRemainingMusd;
+      else if (out.budgetTotalMusd !== null && out.costMusd !== null) {
+        out.budgetMusd = out.budgetTotalMusd - out.costMusd;
+      }
+
+      if (Number.isFinite(totals.budgetRemainingPct)) out.budgetPct = totals.budgetRemainingPct;
+      else if (Number.isFinite(st.budgetRemainingPct)) out.budgetPct = st.budgetRemainingPct;
+      else if (out.budgetTotalMusd > 0 && out.budgetMusd !== null) {
+        out.budgetPct = (out.budgetMusd / out.budgetTotalMusd) * 100;
+      }
+
+      if (st.selection && typeof st.selection === 'object') {
+        out.hasSelection = true;
+        const modIds = Array.isArray(st.selection.moduleIds) ? st.selection.moduleIds : [];
+        out.powerId = st.selection.power || modIds.find((id) => /^power_/.test(id)) || null;
+        out.edlId = st.selection.edl || modIds.find((id) => /edl/.test(id)) || null;
+      }
+
+      /* Số Sol đã sống: nếu thiếu stats của Phase 1 thì suy từ solsRemaining
+         (300 - solsRemaining), tuyệt đối KHÔNG cộng solsToArrival vào đây. */
       if (out.sols === null) {
         const conLai = Number(st.solsRemaining);
-        const daBay = Number(st.solsToArrival);
-        if (Number.isFinite(conLai)) {
-          out.sols = Math.max(0, Math.round(300 - conLai + (Number.isFinite(daBay) ? daBay : 0)));
+        if (Number.isFinite(conLai) && conLai < 300) {
+          out.sols = Math.max(1, Math.round(300 - conLai));
         }
       }
     }
@@ -522,84 +627,73 @@ function readFacts(stats, engine) {
   return out;
 }
 
+function budgetThresholds(f) {
+  const isLauncherInclusive = f.budgetTotalMusd !== null && f.budgetTotalMusd >= 2000;
+  return isLauncherInclusive ? { s: 5, a: 1 } : { s: 20, a: 10 };
+}
+
 /* Xếp hạng:
-     S: sống không quá 20 Sol, ngân sách còn dư từ 20 phần trăm, cả
+     S: sống không quá 20 Sol, ngân sách còn dư đạt ngưỡng, cả
         bốn đồng hồ đều trên ngưỡng xanh, không mục đỏ.
-     A: sống không quá 30 Sol, ngân sách còn dư từ 10 phần trăm,
+     A: sống không quá 30 Sol, ngân sách còn dư đạt mức khá,
         không mục đỏ.
      B: còn lại.
    Số nào thiếu thì tiêu chí đó bị bỏ qua thay vì ép xuống hạng B,
    để bảng tổng kết vẫn dùng được khi mở riêng lẻ. */
-/* Dựng danh sách lý do cụ thể cho kết quả ván chơi.
-   Đây là phần ban giám khảo NASA chấm nặng nhất trong đề bài: game phải
-   giải thích ĐƯỢC VÌ SAO thắng hay thua, chứ không chỉ hiện một huy hiệu
-   hạng. Mỗi dòng dưới đây gắn với một con số thật của ván chơi; dòng nào
-   thiếu dữ liệu thì bỏ qua chứ không bịa. */
-function buildWhy(f, pick) {
+/* Dựng danh sách lý do cụ thể cho kết quả ván chơi. */
+export function buildWhy(f, pickFn) {
+  const p = pickFn || pick;
   const out = [];
   const solsCap = 20;
 
   if (f.sols !== null) {
     const ok = f.sols <= solsCap;
-    out.push(pick(ok ? 'whySolsGood' : 'whySolsBad', { n: f.sols, cap: solsCap }));
+    out.push(p(ok ? 'whySolsGood' : 'whySolsBad', { n: f.sols, cap: solsCap }));
   }
 
   if (f.budgetPct !== null) {
-    const cap = 20;
+    const cap = budgetThresholds(f).s;
     const ok = f.budgetPct >= cap;
-    out.push(pick(ok ? 'whyBudgetGood' : 'whyBudgetBad', { pct: Math.round(f.budgetPct), cap }));
+    const safePct = !ok && Number(Math.abs(f.budgetPct).toFixed(1)) >= cap
+      ? Math.floor(f.budgetPct * 10) / 10
+      : f.budgetPct;
+    out.push(p(ok ? 'whyBudgetGood' : 'whyBudgetBad', { pct: fmtDec(safePct, 1), cap }));
   }
 
   const gauges = f.gauges || {};
-  const keys = ['mass', 'power', 'comms'];
-  const present = keys.filter((k) => gauges[k]);
-  const greens = present.filter((k) => {
-    const g = gauges[k];
-    if (typeof g.status === 'string') return g.status === 'green';
-    const v = Number(g.value ?? g);
-    return Number.isFinite(v) && v >= 35;
-  }).length;
-  const reds = present.filter((k) => gauges[k].status === 'red').length;
+  const present = GAUGE_KEYS.filter((k) => gauges[k] !== undefined && gauges[k] !== null);
+  const greens = present.filter((k) => isGaugeGreen(gauges[k])).length;
+  const reds = present.filter((k) => isGaugeRed(gauges[k])).length;
 
   if (reds > 0) {
-    out.push(pick('whyGaugeBad', { red: reds }));
-  } else if (greens === keys.length) {
-    out.push(pick('whyGaugeGood', { n: greens }));
+    out.push(p('whyGaugeBad', { red: reds }));
+  } else if (present.length > 0 && greens === present.length) {
+    out.push(p('whyGaugeGood', { n: greens }));
   } else if (present.length > 0) {
-    out.push(pick('whyGaugePart', { n: greens }));
+    out.push(p('whyGaugePart', { n: greens, total: present.length }));
   }
 
   if (f.massKg !== null) {
-    out.push(pick('whyMassNote', { mass: fmt(f.massKg) }));
+    out.push(p('whyMassNote', { mass: fmt(f.massKg) }));
   }
 
-  if (out.length === 0) out.push(pick('whyNoData'));
+  if (out.length === 0) out.push(p('whyNoData'));
   return out;
 }
 
-function rankOf(f) {
-  /* Gauges từ engine là object {value, limit, pct, status}, không phải
-     số trần. Trước đây ép Number(gauges[k]) nên luôn ra NaN, greens
-     bằng 0 và hạng không bao giờ lên S. Giờ đọc thẳng status: một
-     đồng hồ "xanh" là khi engine đánh giá nó ở mức green. */
+export function rankOf(f) {
   const gauges = f.gauges || {};
-  const keys = ['mass', 'power', 'comms'];
-  const greens = keys.filter((k) => {
-    const g = gauges[k];
-    if (!g) return false;
-    if (typeof g.status === 'string') return g.status === 'green';
-    /* dự phòng cho dạng số trần nếu bảng dev truyền số */
-    const v = Number(g.value ?? g);
-    if (!Number.isFinite(v)) return false;
-    return v >= 35;
-  }).length;
-  const reds = keys.filter((k) => gauges[k] && gauges[k].status === 'red').length;
+  const present = GAUGE_KEYS.filter((k) => gauges[k] !== undefined && gauges[k] !== null);
+  const greens = present.filter((k) => isGaugeGreen(gauges[k])).length;
+  const reds = present.filter((k) => isGaugeRed(gauges[k])).length;
   const noRed = reds === 0;
+  const allGreen = present.length === 0 || greens === present.length;
+  const caps = budgetThresholds(f);
   const budgetOk = (pct) => f.budgetPct === null || f.budgetPct >= pct;
   const solsOk = (cap) => f.sols === null || f.sols <= cap;
 
-  if (solsOk(20) && budgetOk(20) && greens >= 3 && noRed) return 'S';
-  if (solsOk(30) && budgetOk(10) && noRed) return 'A';
+  if (solsOk(20) && budgetOk(caps.s) && allGreen && noRed) return 'S';
+  if (solsOk(30) && budgetOk(caps.a) && noRed) return 'A';
   return 'B';
 }
 
@@ -611,6 +705,7 @@ export function openSummary({ container, stats, engine, onRestart, onExit } = {}
 
   const f = readFacts(stats, engine);
   const rank = rankOf(f);
+  recordEnding('true_ending', { grade: rank });
   const host = container || document.body;
 
   const root = document.createElement('div');
@@ -625,8 +720,14 @@ export function openSummary({ container, stats, engine, onRestart, onExit } = {}
     <div class="te-sum-veil"></div>
     <div class="te-sum-panel">
       <header class="te-sum-head">
-        <p class="te-sum-sub"></p>
-        <h2 class="te-sum-title" id="te-sum-title"></h2>
+        <div class="te-sum-hero">
+          <img class="te-sum-hero-img" alt="" decoding="async" />
+          <div class="te-sum-hero-scrim" aria-hidden="true"></div>
+          <div class="te-sum-hero-copy">
+            <p class="te-sum-sub"></p>
+            <h2 class="te-sum-title" id="te-sum-title"></h2>
+          </div>
+        </div>
       </header>
 
       <section class="te-sum-rank">
@@ -649,18 +750,28 @@ export function openSummary({ container, stats, engine, onRestart, onExit } = {}
         <h3 class="te-sum-cmp-h"></h3>
         <p class="te-sum-cmp-sub"></p>
         <div class="te-sum-cmp-cols">
-          <span></span><span class="te-sum-cmp-yours"></span><span class="te-sum-cmp-real"></span>
+          <span class="te-sum-cmp-col0"></span><span class="te-sum-cmp-yours"></span><span class="te-sum-cmp-real"></span>
         </div>
         <ul class="te-sum-cmp-list"></ul>
       </section>
 
       <footer class="te-sum-foot">
+        <button type="button" class="te-sum-btn te-sum-patch">
+          <svg class="te-sum-patch-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="10" r="6.5"/>
+            <path d="M9.5 15.8 8 21l4-2.2L16 21l-1.5-5.2"/>
+            <path d="M12 7v5"/><path d="m9.8 10 2.2 2.2 2.2-2.2"/>
+          </svg>
+          <span class="te-sum-patch-label"></span>
+        </button>
         <button type="button" class="te-sum-btn te-sum-restart"></button>
         <button type="button" class="te-sum-btn te-sum-exit"></button>
       </footer>
     </div>
   `;
 
+  const heroImg = root.querySelector('.te-sum-hero-img');
+  if (heroImg) heroImg.src = `${BASE_URL}assets/art/banners/victory-reunion.webp`;
   root.querySelector('.te-sum-sub').textContent = pick('summarySub');
   root.querySelector('.te-sum-title').textContent = pick('summaryTitle');
   const badge = root.querySelector('.te-sum-badge');
@@ -672,19 +783,24 @@ export function openSummary({ container, stats, engine, onRestart, onExit } = {}
 
   /* ---- bốn chỉ số ---- */
   const statsEl = root.querySelector('.te-sum-stats');
+  const hasRemainingBudget = f.budgetPct !== null || f.budgetMusd !== null;
+  const budgetTile = hasRemainingBudget
+    ? {
+      k: 'statBudget',
+      v: [
+        f.budgetPct === null ? null : `${fmtDec(f.budgetPct, 1)}%`,
+        f.budgetMusd === null ? null : `${fmt(f.budgetMusd)} M`,
+      ].filter(Boolean).join(' · '),
+    }
+    : (f.costMusd !== null
+      ? { k: 'statMissionCost', v: `${fmt(f.costMusd)} M` }
+      : { k: 'statBudget', v: pick('noData') });
+
   const tiles = [
     { k: 'statSols', v: f.sols === null ? pick('noData') : `${fmt(f.sols)} ${pick('sol')}` },
-    {
-      k: 'statBudget',
-      v: f.budgetPct === null && f.budgetMusd === null
-        ? pick('noData')
-        : [
-          f.budgetPct === null ? null : `${Math.round(f.budgetPct)}%`,
-          f.budgetMusd === null ? null : `${fmt(f.budgetMusd)} M`,
-        ].filter(Boolean).join(' · '),
-    },
+    budgetTile,
     { k: 'statMass', v: f.massKg === null ? pick('noData') : `${fmt(f.massKg)} kg` },
-    { k: 'statFlight', v: f.flightDays === null ? pick('noData') : `${fmt(f.flightDays)} ${pick('days')}` },
+    { k: 'statFlight', v: f.flightDays === null ? pick('noData') : `${fmtDec(f.flightDays, 1)} ${pick('days')}` },
   ];
   for (const t of tiles) {
     const d = document.createElement('div');
@@ -712,27 +828,68 @@ export function openSummary({ container, stats, engine, onRestart, onExit } = {}
   /* ---- bảng đối chiếu ---- */
   root.querySelector('.te-sum-cmp-h').textContent = pick('compareTitle');
   root.querySelector('.te-sum-cmp-sub').textContent = pick('compareSub');
+  root.querySelector('.te-sum-cmp-col0').textContent = pick('compareCol0');
   root.querySelector('.te-sum-cmp-yours').textContent = pick('compareYours');
   root.querySelector('.te-sum-cmp-real').textContent = pick('compareReal');
 
-  const mine = f.massKg === null ? pick('noData') : `${fmt(f.massKg)} kg`;
+  const yourPowerText = (() => {
+    if (f.powerId === 'power_solar_rosa') {
+      return f.powerGenW !== null
+        ? `${pick('cmpYoursSolar')} (${fmt(f.powerGenW)} W)`
+        : pick('cmpYoursSolar');
+    }
+    if (f.powerId === 'power_rtg_mmrtg') return pick('cmpYoursRtg');
+    return pick('noData');
+  })();
+  const yourLandingText = (() => {
+    if (f.edlId === 'sensor_edl_suite') return pick('cmpYoursEdlOn');
+    if (f.hasSelection) return pick('cmpYoursEdlOff');
+    return pick('noData');
+  })();
+
+  const compareRows = [
+    {
+      metric: pick('cmpMetricMass'),
+      yours: f.massKg === null ? pick('noData') : `${fmt(f.massKg)} kg`,
+      real: pick('cmpRealMass'),
+    },
+    {
+      metric: pick('cmpMetricPower'),
+      yours: yourPowerText,
+      real: pick('cmpRealPower'),
+    },
+    {
+      metric: pick('cmpMetricLanding'),
+      yours: yourLandingText,
+      real: pick('cmpRealLanding'),
+    },
+    {
+      metric: pick('cmpMetricTime'),
+      yours: f.flightDays === null ? pick('noData') : `${fmtDec(f.flightDays, 1)} ${pick('days')}`,
+      real: pick('cmpRealTime'),
+    },
+  ];
+
   const list = root.querySelector('.te-sum-cmp-list');
-  for (const c of REAL_CRAFT) {
+  for (const row of compareRows) {
     const li = document.createElement('li');
     li.className = 'te-sum-cmp-row';
     const name = document.createElement('span');
     name.className = 'te-sum-cmp-name';
-    name.textContent = pick(c.key);
+    name.textContent = row.metric;
     const yours = document.createElement('span');
-    yours.className = 'te-sum-cmp-cell';
-    yours.textContent = mine;
+    yours.className = 'te-sum-cmp-cell te-sum-cmp-yours-val';
+    yours.textContent = row.yours;
     const real = document.createElement('span');
     real.className = 'te-sum-cmp-cell';
-    real.textContent = pick(c.key + 'Fact');
+    real.textContent = row.real;
     li.append(name, yours, real);
     list.appendChild(li);
   }
 
+  const patchBtn = root.querySelector('.te-sum-patch');
+  const patchLabel = root.querySelector('.te-sum-patch-label');
+  if (patchLabel) patchLabel.textContent = pick('patchBtn');
   const restartBtn = root.querySelector('.te-sum-restart');
   restartBtn.textContent = pick('restart');
   const exitBtn = root.querySelector('.te-sum-exit');
@@ -750,6 +907,11 @@ export function openSummary({ container, stats, engine, onRestart, onExit } = {}
     }
   }
 
+  if (patchBtn) {
+    patchBtn.addEventListener('click', () => {
+      downloadMissionPatch(f, rank, getLang(), patchBtn);
+    });
+  }
   restartBtn.addEventListener('click', () => {
     close();
     if (typeof onRestart === 'function') onRestart();

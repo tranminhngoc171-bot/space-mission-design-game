@@ -43,7 +43,7 @@ const TEXT = {
     phase2: 'Giai đoạn 2 · Xưởng Thiết kế và Giải cứu',
     count: '{done}/{total} mục tiêu',
     urgent: 'Khẩn cấp: mặc đồ bay, ra Cửa khóa khí và cắm đèn hiệu dẫn đường bãi đáp.',
-    peekNone: 'Đã xong mọi mục tiêu đang mở',
+    peekNone: 'Đã xong mọi mục tiêu',
     boxTodo: '[ ]',
     boxDone: '[x]',
     introEyebrow: 'Nhật ký Sứ mệnh',
@@ -57,34 +57,52 @@ const TEXT = {
     step: {
       p1s1: {
         t: 'Đọc Nhật ký trạm',
+        p: 'Đọc Nhật ký trạm',
         g: 'Kiểm tra tình trạng sinh tồn và vật tư còn lại.',
       },
       p1s2: {
         t: 'Ổn định điện và dưỡng khí',
+        p: 'Ổn định điện, dưỡng khí',
         g: 'Bấm vào trạm Hệ thống sống, cấp điện cho máy tạo Oxy và máy lọc nước, giữ Oxy và nhiệt độ ở mức an toàn.',
       },
       p1s3: {
         t: 'Bắt sóng vệ tinh MRO',
+        p: 'Bắt sóng vệ tinh MRO',
         g: 'Bấm vào Bàn liên lạc, chỉnh góc ăng-ten cho vạch tín hiệu chạm vùng xanh.',
+      },
+      p1s3Early: {
+        t: 'Bắt sóng vệ tinh MRO',
+        p: 'Bắt sóng vệ tinh MRO',
+        g: 'Ăng-ten chính đã gãy trong bão, hãy duy trì sự sống và thám hiểm quanh trạm trong lúc nhớ lại manh mối còn bỏ lại.',
+      },
+      p1s3Excavate: {
+        t: 'Bắt sóng vệ tinh MRO',
+        p: 'Bắt sóng vệ tinh MRO',
+        g: 'Mở Cửa khóa khí (Thám hiểm) để tìm và đào bộ phát cũ, rồi sửa tại Bàn liên lạc.',
       },
       p1s4: {
         t: 'Gửi tín hiệu về Trái Đất',
+        p: 'Gửi tín hiệu cầu cứu',
         g: 'Chọn tối đa ba gói dữ liệu sống còn rồi bấm nút Phát tín hiệu trên bảng liên lạc.',
       },
       p2s1: {
         t: 'Lắp ráp đủ 6 bộ phận tàu',
+        p: 'Lắp 6 bộ phận tàu',
         g: 'Bấm lần lượt vào các đường chỉ dẫn trên thân tàu (Động cơ, Nhiên liệu, Phi thuyền, Liên lạc, Gói hàng, Quỹ đạo) để chọn linh kiện phù hợp.',
       },
       p2s2: {
         t: 'Cân đối thời gian bay',
+        p: 'Cân đối thời gian bay',
         g: 'Đảm bảo thời gian tàu bay tới nơi nhỏ hơn số Sol sống sót của đồng đội trên Sao Hỏa.',
       },
       p2s3: {
         t: 'Kiểm duyệt an toàn JPL CML 4',
+        p: 'Duyệt an toàn CML 4',
         g: 'Bấm Next, tinh chỉnh sao cho 4 đồng hồ đỏ đạt từ 80 phần trăm đến Xanh trở lên và tick đủ thủ tục bắt buộc của NASA.',
       },
       p2s4: {
         t: 'Phóng tàu và Phối hợp hạ cánh',
+        p: 'Phóng tàu giải cứu',
         g: 'Bấm LAUNCH MISSION, theo dõi hành trình và phối hợp kích hoạt đèn hiệu bãi đáp để đón đồng đội.',
       },
     },
@@ -96,7 +114,7 @@ const TEXT = {
     phase2: 'Phase 2 · Design Bay & Rescue',
     count: '{done}/{total} objectives',
     urgent: 'Emergency: suit up, head out the Airlock and plant the landing beacon.',
-    peekNone: 'Every open objective is done',
+    peekNone: 'All objectives done',
     boxTodo: '[ ]',
     boxDone: '[x]',
     introEyebrow: 'Mission Log',
@@ -110,34 +128,52 @@ const TEXT = {
     step: {
       p1s1: {
         t: 'Read the station log',
+        p: 'Read station log',
         g: 'Check your survival status and what supplies are left.',
       },
       p1s2: {
         t: 'Stabilize power and the air loop',
+        p: 'Stabilize power & air',
         g: 'Open the Life Support station, power the oxygen generator and water recycler, and keep oxygen and temperature in the safe band.',
       },
       p1s3: {
         t: 'Acquire the MRO satellite',
+        p: 'Acquire MRO satellite',
         g: 'Open the Comms Console and turn the antenna until the signal bar climbs into the green zone.',
+      },
+      p1s3Early: {
+        t: 'Acquire the MRO satellite',
+        p: 'Acquire MRO satellite',
+        g: 'The main dish snapped in the storm, so stay alive and explore around the base while recalling what else might be out there.',
+      },
+      p1s3Excavate: {
+        t: 'Acquire the MRO satellite',
+        p: 'Acquire MRO satellite',
+        g: 'Open the Airlock (Explore) to dig up the old transmitter, then repair it at the Comms Console.',
       },
       p1s4: {
         t: 'Send the signal to Earth',
+        p: 'Transmit SOS to Earth',
         g: 'Pick up to three survival data packets, then press the Transmit button on the comms board.',
       },
       p2s1: {
         t: 'Assemble all 6 ship systems',
+        p: 'Assemble 6 ship parts',
         g: 'Tap each callout on the hull (engine, fuel, spacecraft, comms, supplies, trajectory) and pick the right component.',
       },
       p2s2: {
         t: 'Balance the flight time',
+        p: 'Balance flight time',
         g: 'Keep the arrival time below the Sols your crew can still survive on Mars.',
       },
       p2s3: {
         t: 'Pass the JPL CML 4 safety review',
+        p: 'Pass CML 4 review',
         g: 'Press Next, tune the four gauges until they reach 80 percent or better, and tick every required NASA procedure.',
       },
       p2s4: {
         t: 'Launch and coordinate the landing',
+        p: 'Launch & land rescue',
         g: 'Press LAUNCH MISSION, follow the flight, and switch on the landing beacon to bring the crew home.',
       },
     },
@@ -184,6 +220,26 @@ function writeDone(list) {
 
 function stage1Done() {
   try { return localStorage.getItem('smdg.stage1Done') === '1'; } catch { return false; }
+}
+
+function readProbeQuest() {
+  try {
+    const raw = localStorage.getItem('smdg.probeQuest');
+    if (!raw) return { noticed: false, excavated: false };
+    const d = JSON.parse(raw);
+    return d && typeof d === 'object' ? d : { noticed: false, excavated: false };
+  } catch {
+    return { noticed: false, excavated: false };
+  }
+}
+
+function stepGuide(id) {
+  if (id === 'p1s3' && !stage1Done()) {
+    const pq = readProbeQuest();
+    if (!pq.noticed) return stepText('p1s3Early', 'g');
+    if (!pq.excavated) return stepText('p1s3Excavate', 'g');
+  }
+  return stepText(id, 'g');
 }
 
 function phase2State() {
@@ -316,6 +372,7 @@ export function markMissionLogOpened() {
    vì chưa đào được máy phát, và lúc đó trạm đâu có mở. Chỉ khi panel
    thật sự nằm trong trang mới tính là đã mở. */
 const PANEL_SIGNS = [
+  { sel: '.base-ls', slot: 'lifesupport' },
   { sel: '.farm-overlay', slot: 'lifesupport' },
   { sel: '.comms-root', slot: 'comms' },
   { sel: '.comms-host', slot: 'comms' },
@@ -340,7 +397,7 @@ function watchPanels() {
     queued = true;
     /* setTimeout chứ không phải requestAnimationFrame: rAF bị hoãn khi
        tab ẩn / cửa sổ mất focus, và lúc đó `queued` đã bật nên mọi thay
-       đổi DOM sau đó không bao giờ được quét lại — màn nào mở trong lúc
+       đổi DOM sau đó không bao giờ được quét lại, màn nào mở trong lúc
        tab ẩn cũng không được ghi nhận là đã xem. */
     window.setTimeout(scan, 0);
   }
@@ -454,7 +511,7 @@ export function createMissionLog({ host, onNewlyDone } = {}) {
         li.dataset.done = done ? 'true' : 'false';
         if (!done && step.id === nextId) li.classList.add('is-next');
         li.setAttribute('aria-label',
-          stepText(step.id, 't') + ' — ' + L(done ? 'a11yDone' : 'a11yTodo'));
+          stepText(step.id, 't') + ' · ' + L(done ? 'a11yDone' : 'a11yTodo'));
 
         const box = document.createElement('span');
         box.className = 'ml-box';
@@ -478,7 +535,7 @@ export function createMissionLog({ host, onNewlyDone } = {}) {
 
         const gEl = document.createElement('span');
         gEl.className = 'ml-g';
-        gEl.textContent = stepText(step.id, 'g');
+        gEl.textContent = stepGuide(step.id);
 
         body.append(tEl, gEl);
         li.append(box, body);
@@ -529,7 +586,7 @@ export function createMissionLog({ host, onNewlyDone } = {}) {
     nextStepLabel() {
       const s = nextStep();
       if (!s) return L('peekNone');
-      return stepText(s.id, 't');
+      return stepText(s.id, 'p') || stepText(s.id, 't');
     },
     isDone(id) {
       return readDone().includes(id);

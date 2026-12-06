@@ -45,6 +45,7 @@ export const BALANCE = {
     waterStaminaPenalty: 5,   /* nước về 0 thì thể lực tụt thêm */
     waterDeathHours: 12,
     caloriesDeathHours: 24,
+    blackoutDeathHours: 3,    /* mất điện ban đêm hoặc trong bão kéo dài */
     caloriesStaminaCap: 50,   /* đói thì không hồi thể lực quá mức này */
   },
   power: {
@@ -126,9 +127,11 @@ export function createStats({ clock, initialState } = {}) {
     uvLamp: false,
     waterFilter: false,
     powerCell: false,
+    farmUnlocked: false,
     /* đồng hồ đếm giờ liên tục ở mức 0, dùng để quyết định chết */
     zeroWaterHours: 0,
     zeroCaloriesHours: 0,
+    zeroPowerDarkHours: 0,
     totalMinutes: 0,
   };
 
@@ -221,6 +224,13 @@ export function createStats({ clock, initialState } = {}) {
     s.power -= BALANCE.power.drain * hours;
     if (s.uvLamp) s.power -= BALANCE.power.uvLamp * hours;
 
+    const darkHours = s.storm ? hours : nightHours;
+    if (s.power <= 0 && darkHours > 0) {
+      s.zeroPowerDarkHours += darkHours;
+    } else if (s.power > 0) {
+      s.zeroPowerDarkHours = 0;
+    }
+
     /* ---- oxy ---- */
     if (s.power <= 0) {
       s.oxygen -= BALANCE.power.oxygenDrainNoPower * hours;
@@ -243,11 +253,13 @@ export function createStats({ clock, initialState } = {}) {
      Nhận số phút game đã trôi. Chia thành các bước nhỏ để qua được
      mốc ngày đêm, nhưng không chia tới từng phút cho khỏi nặng. */
 
-  function tick(deltaGameMinutes, { sleeping = false } = {}) {
+  function runTick(deltaGameMinutes, { sleeping = false, startMinute = null, emitChange = true } = {}) {
     if (!Number.isFinite(deltaGameMinutes) || deltaGameMinutes <= 0) return get();
 
     let remaining = deltaGameMinutes;
-    const baseMinute = clock ? clock.state().minutes : 0;
+    const baseMinute = Number.isFinite(startMinute)
+      ? startMinute
+      : (clock ? clock.state().minutes : 0);
 
     /* bước tối đa 60 phút game. Bước dài hơn thì phép chia ngày đêm
        kém chính xác, bước ngắn hơn thì tốn vòng lặp vô ích. */
@@ -260,8 +272,12 @@ export function createStats({ clock, initialState } = {}) {
       if (checkDeath()) break;
     }
 
-    emit();
+    if (emitChange) emit();
     return get();
+  }
+
+  function tick(deltaGameMinutes, { sleeping = false, startMinute = null } = {}) {
+    return runTick(deltaGameMinutes, { sleeping, startMinute, emitChange: true });
   }
 
   function get() {
@@ -306,6 +322,10 @@ export function createStats({ clock, initialState } = {}) {
     const r = RECIPES[recipeId];
     if (!r) return { ok: false, message: 'không có công thức này' };
 
+    if (r.upgrade && s[r.upgrade]) {
+      return { ok: false, alreadyOwned: true, message: 'đã lắp rồi' };
+    }
+
     for (const [k, need] of Object.entries(r.cost)) {
       if ((inv[k] || 0) < need) {
         return { ok: false, message: 'thiếu ' + k };
@@ -346,16 +366,27 @@ export function createStats({ clock, initialState } = {}) {
 
   /* ---------- thám hiểm ---------- */
 
-  function exploreCost(hours) {
-    const cost = clamp(hours * 6, 10, 40);
+  function exploreCost(hours = 1) {
+    const h = Number.isFinite(hours) && hours > 0 ? hours : 1;
+    const cost = clamp(h * 6, 10, 40);
     if (s.stamina < cost) {
       return { ok: false, staminaCost: cost, message: 'không đủ sức' };
     }
+    const powerCost = clamp(Math.round(h * 3), 2, 10);
     s.stamina = clamp(s.stamina - cost, 0, MAX);
-    /* đi ngoài trời cũng mất tinh thần một chút */
+    /* đi ngoài trời cũng mất tinh thần một chút và hao pin bộ đồ */
     s.sanity = clamp(s.sanity - 5, 0, MAX);
+    s.power = clamp(s.power - powerCost, 0, powerMax());
     emit();
-    return { ok: true, staminaCost: cost };
+    return { ok: true, staminaCost: cost, powerCost };
+  }
+
+  function drainPower(amount) {
+    const loss = Number(amount);
+    if (!Number.isFinite(loss) || loss <= 0) return get();
+    s.power = clamp(s.power - loss, 0, powerMax());
+    emit();
+    return get();
   }
 
   /* ---------- ngủ ---------- */
@@ -369,9 +400,9 @@ export function createStats({ clock, initialState } = {}) {
        Nay mặc định ngủ tới 07:00 sáng hôm sau, tính theo đồng hồ
        thật của game. */
     let hours = deltaGameHours;
+    const nowMin = clock ? clock.state().minutes : (8 * 60);
 
     if (!Number.isFinite(hours) || hours <= 0) {
-      const nowMin = clock ? clock.state().minutes : (8 * 60);
       const minOfDay = nowMin % 1440;
       const target = 7 * 60;
       let spanMin = target - minOfDay;
@@ -379,12 +410,13 @@ export function createStats({ clock, initialState } = {}) {
       hours = spanMin / 60;
     }
 
-    tick(hours * 60, { sleeping: true });
+    runTick(hours * 60, { sleeping: true, startMinute: nowMin, emitChange: true });
     return get();
   }
 
   function forecastUntil(minuteOfDay) {
-    /* Tính nháp trên bản sao, không đụng trạng thái thật. */
+    /* Tính nháp trên bản sao, không đụng trạng thái thật và không phát
+       emit() làm giật cảnh báo trên HUD. */
     const snapshot = { ...s };
     const snapshotInv = { ...inv };
     const now = clock ? clock.state().minutes : 0;
@@ -392,7 +424,7 @@ export function createStats({ clock, initialState } = {}) {
     let minutes = minuteOfDay - now;
     if (minutes <= 0) minutes += 1440;
 
-    tick(minutes, { sleeping: true });
+    runTick(minutes, { sleeping: true, startMinute: now, emitChange: false });
     const result = get();
 
     /* trả trạng thái về như cũ */
@@ -407,6 +439,9 @@ export function createStats({ clock, initialState } = {}) {
 
   function checkDeath() {
     if (s.oxygen <= 0) return { cause: 'oxygen', sinceMinutes: 0 };
+    if (s.zeroPowerDarkHours >= BALANCE.empty.blackoutDeathHours) {
+      return { cause: 'blackout', sinceMinutes: s.zeroPowerDarkHours * 60 };
+    }
     if (s.zeroWaterHours >= BALANCE.empty.waterDeathHours) {
       return { cause: 'water', sinceMinutes: s.zeroWaterHours * 60 };
     }
@@ -419,8 +454,11 @@ export function createStats({ clock, initialState } = {}) {
   /* ---------- mở khoá ---------- */
 
   function getUnlocks() {
+    if (!s.farmUnlocked && (inv.potato_seed || 0) >= 1 && (inv.water_bottle || 0) >= 10 && (inv.tape || 0) >= 2) {
+      s.farmUnlocked = true;
+    }
     return {
-      farm: (inv.potato_seed || 0) >= 1 && (inv.water_bottle || 0) >= 10 && (inv.tape || 0) >= 2,
+      farm: !!s.farmUnlocked,
       radio: (inv.electronics || 0) >= 2 && (inv.tape || 0) >= 1,
     };
   }
@@ -543,7 +581,7 @@ export function createStats({ clock, initialState } = {}) {
   }
 
   return {
-    tick, get, useItem, spendItem, spendWater, craft, exploreCost, sleepOver, forecastUntil,
+    tick, get, useItem, spendItem, spendWater, craft, exploreCost, drainPower, sleepOver, forecastUntil,
     checkDeath, onTick, save, load, getUnlocks, addItems, setStorm,
     setUvLamp, getInventory, addSanity, devPatch,
     BALANCE, ITEMS, RECIPES,

@@ -1,0 +1,231 @@
+/* ============================================================
+   css/atmosphere.css
+   Lớp khí quyển và khung ngắm ARES-III toàn màn hình.
+   Hoàn toàn không chặn tương tác (pointer-events: none), không
+   làm dịch bố cục, tôn trọng motion-off / data-quality="low" /
+   prefers-reduced-motion.
+   ============================================================ */
+
+.atmo-canvas,
+.atmo-vignette {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+  z-index: 6;
+  contain: layout style paint;
+}
+
+.atmo-canvas {
+  display: block;
+  opacity: 1;
+  transition: opacity var(--st-dur-slow, .42s) var(--st-ease-in-out, ease);
+}
+
+/* ---------- viền tối khí quyển & khung 4 góc ARES-III ---------- */
+
+.atmo-vignette {
+  --atmo-tint: rgba(232, 163, 61, .06);
+  --atmo-edge: rgba(7, 9, 13, .42);
+  --atmo-tick: var(--amber, #e8a33d);
+  --atmo-tick-opacity: .20;
+
+  background:
+    radial-gradient(
+      115% 105% at 50% 48%,
+      transparent 56%,
+      rgba(7, 9, 13, .16) 78%,
+      var(--atmo-edge) 100%
+    ),
+    radial-gradient(
+      70% 55% at 92% 4%,
+      var(--atmo-tint) 0%,
+      transparent 70%
+    );
+  opacity: 1;
+  transition:
+    opacity var(--st-dur-slow, .42s) var(--st-ease-in-out, ease),
+    background var(--st-dur-slow, .42s) var(--st-ease-in-out, ease);
+}
+
+/* Màn Căn cứ — Ban ngày (bụi ấm Sao Hỏa) */
+.atmo-vignette[data-mode="base"] {
+  --atmo-tint: rgba(232, 163, 61, .08);
+  --atmo-edge: rgba(16, 10, 6, .42);
+  --atmo-tick: var(--amber, #e8a33d);
+  --atmo-tick-opacity: .22;
+}
+
+/* Màn Căn cứ — Ban đêm (ánh lạnh indigo/cyan) */
+.atmo-vignette[data-mode="base"][data-night="1"] {
+  --atmo-tint: rgba(79, 184, 201, .08);
+  --atmo-edge: rgba(7, 9, 13, .54);
+  --atmo-tick: var(--cyan, #4fb8c9);
+  --atmo-tick-opacity: .24;
+}
+
+/* Màn Căn cứ — Bão bụi (sương cam bụi mịn, tăng nhẹ viền ấm) */
+.atmo-vignette[data-mode="base"][data-storm="1"] {
+  --atmo-tint: rgba(217, 105, 79, .16);
+  --atmo-edge: rgba(28, 12, 6, .52);
+  --atmo-tick: var(--amber, #e8a33d);
+  --atmo-tick-opacity: .30;
+  background:
+    radial-gradient(
+      115% 105% at 50% 48%,
+      rgba(232, 138, 61, .05) 0%,
+      rgba(217, 105, 79, .08) 62%,
+      var(--atmo-edge) 100%
+    ),
+    radial-gradient(
+      85% 65% at 88% 12%,
+      var(--atmo-tint) 0%,
+      transparent 74%
+    );
+}
+
+/* Giai đoạn 2 — Không gian sâu & quỹ đạo */
+.atmo-vignette[data-mode="phase2"] {
+  --atmo-tint: rgba(79, 184, 201, .07);
+  --atmo-edge: rgba(7, 9, 13, .48);
+  --atmo-tick: var(--cyan, #4fb8c9);
+  --atmo-tick-opacity: .22;
+}
+
+/* Màn Menu — ấm nhẹ, nhường sân cho canvas bụi của menu-cinematic.js */
+.atmo-vignette[data-mode="menu"] {
+  --atmo-tint: rgba(232, 163, 61, .05);
+  --atmo-edge: rgba(16, 10, 6, .34);
+  --atmo-tick: var(--amber, #e8a33d);
+  --atmo-tick-opacity: .16;
+}
+
+/* Các màn khác (truyện, video mở đầu, chuyển cảnh) — thu mờ tối đa */
+.atmo-vignette[data-mode="idle"] {
+  opacity: 0;
+}
+
+/* ---------- 4 vạch góc khung ngắm ARES-III ---------- */
+
+.atmo-corner {
+  position: absolute;
+  width: clamp(14px, 1.8vw, 22px);
+  height: clamp(14px, 1.8vw, 22px);
+  opacity: var(--atmo-tick-opacity);
+  border-color: var(--atmo-tick);
+  border-style: solid;
+  border-width: 0;
+  transition:
+    border-color var(--st-dur-slow, .42s) var(--st-ease-in-out, ease),
+    opacity var(--st-dur-slow, .42s) var(--st-ease-in-out, ease);
+}
+
+.atmo-corner::after {
+  content: '';
+  position: absolute;
+  width: 3px;
+  height: 3px;
+  background: var(--atmo-tick);
+  opacity: .75;
+}
+
+.atmo-tl {
+  top: clamp(10px, 1.6vw, 20px);
+  left: clamp(10px, 1.6vw, 20px);
+  border-top-width: 1.5px;
+  border-left-width: 1.5px;
+}
+
+.atmo-tl::after {
+  top: 4px;
+  left: 4px;
+}
+
+.atmo-tr {
+  top: clamp(10px, 1.6vw, 20px);
+  right: clamp(10px, 1.6vw, 20px);
+  border-top-width: 1.5px;
+  border-right-width: 1.5px;
+}
+
+.atmo-tr::after {
+  top: 4px;
+  right: 4px;
+}
+
+.atmo-bl {
+  bottom: clamp(10px, 1.6vw, 20px);
+  left: clamp(10px, 1.6vw, 20px);
+  border-bottom-width: 1.5px;
+  border-left-width: 1.5px;
+}
+
+.atmo-bl::after {
+  bottom: 4px;
+  left: 4px;
+}
+
+.atmo-br {
+  bottom: clamp(10px, 1.6vw, 20px);
+  right: clamp(10px, 1.6vw, 20px);
+  border-bottom-width: 1.5px;
+  border-right-width: 1.5px;
+}
+
+.atmo-br::after {
+  bottom: 4px;
+  right: 4px;
+}
+
+/* ---------- màn hẹp / di động ---------- */
+
+@media (max-width: 620px) {
+  .atmo-corner {
+    width: 12px;
+    height: 12px;
+    opacity: calc(var(--atmo-tick-opacity) * .72);
+  }
+
+  .atmo-tl { top: 8px; left: 8px; }
+  .atmo-tr { top: 8px; right: 8px; }
+  .atmo-bl { bottom: 8px; left: 8px; }
+  .atmo-br { bottom: 8px; right: 8px; }
+
+  .atmo-corner::after {
+    display: none;
+  }
+}
+
+/* ---------- tiếp cận & hiệu năng ---------- */
+
+html.motion-off .atmo-canvas {
+  opacity: 0;
+}
+
+html.motion-off .atmo-vignette,
+html.motion-off .atmo-corner {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atmo-canvas {
+    opacity: 0;
+  }
+
+  .atmo-vignette,
+  .atmo-corner {
+    transition: none;
+  }
+}
+
+html[data-quality="low"] .atmo-canvas,
+html[data-quality="low"] .atmo-vignette {
+  display: none;
+}
+
+html.hc-on .atmo-vignette {
+  --atmo-edge: rgba(0, 0, 0, .18);
+  --atmo-tick-opacity: .32;
+}

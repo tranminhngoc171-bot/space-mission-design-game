@@ -66,6 +66,15 @@ const T = {
     blockedRedMany: 'Còn {n} mục đỏ chưa xử lý.',
     blockedSterilize: 'Chưa bật công tắc khử trùng tàu vũ trụ.',
     blockedRtg: 'Chưa bật công tắc giấy phép pin hạt nhân.',
+    blockedRatio: 'Cần ít nhất 80% tiêu chí đạt xanh để phóng an toàn (hiện {pct}%).',
+    forceLaunch: 'Cưỡng chế phóng (rủi ro cao)',
+    forceConfirmTitle: 'Xác nhận cưỡng chế phóng?',
+    forceConfirmBody: 'Bảng kiểm duyệt còn {n} mục đỏ. Cưỡng chế phóng bỏ qua chốt an toàn có thể gây trượt quỹ đạo, mất liên lạc hoặc binh biến.',
+    forceConfirmYes: 'Xác nhận cưỡng chế phóng',
+    forceConfirmCancel: 'Quay lại kiểm tra',
+    budgetLabel: 'Ngân sách còn dư',
+    budgetOk: 'Còn {rem} / {cap} triệu USD ({pct}%)',
+    budgetOver: 'Vượt trần {over} triệu USD',
     launching: 'Đang phóng.',
     emptyChecks: 'Chưa có dữ liệu kiểm duyệt. Quay lại bước thiết kế để chọn thiết bị.',
     footNote: 'Bảng đèn đọc thẳng từ bộ tính toán của sứ mệnh. Mỗi mục là một giới hạn thật, không phải điểm trang trí. Bấm vào một dòng để đọc lý do bằng tiếng Việt đời thường.',
@@ -148,6 +157,15 @@ const T = {
     blockedRedMany: '{n} red items are still unresolved.',
     blockedSterilize: 'The spacecraft sterilization switch is still off.',
     blockedRtg: 'The nuclear battery licence switch is still off.',
+    blockedRatio: 'At least 80% green criteria required for safe launch (currently {pct}%).',
+    forceLaunch: 'Force launch (high risk)',
+    forceConfirmTitle: 'Confirm force launch?',
+    forceConfirmBody: 'The review board still shows {n} red item(s). Forcing launch past safety aborts risks missing Mars orbit, losing comms, or crew mutiny.',
+    forceConfirmYes: 'Confirm force launch',
+    forceConfirmCancel: 'Back to review',
+    budgetLabel: 'Budget remaining',
+    budgetOk: '{rem} / {cap} M USD left ({pct}%)',
+    budgetOver: 'Over cap by {over} M USD',
     launching: 'Launching.',
     emptyChecks: 'No review data yet. Go back to the design step and pick parts.',
     footNote: 'The light board reads straight from the mission calculator. Every row is a real limit, not decoration.',
@@ -293,6 +311,11 @@ const LABELS = {
     en: 'Is the nuclear battery licensed',
     nasa: 'RTG Launch Approval',
   },
+  budget: {
+    vi: 'Chi phí có nằm trong ngân sách không',
+    en: 'Is the mission within budget',
+    nasa: 'Mission Cost Cap',
+  },
 };
 
 /* Từ điển dự phòng, dùng khi engine trả một id lạ mà bảng trên
@@ -308,6 +331,7 @@ const TOKENS = [
   [/thermal|temp|heat/, 'Tàu có chịu được lạnh và nóng không', 'Can the craft survive heat and cold', 'Thermal Control'],
   [/radiat|shield/, 'Kíp bay có được che bức xạ không', 'Is the crew shielded from radiation', 'Radiation Shielding'],
   [/window|schedule|time|sol/, 'Có kịp tới trước khi đồng đội hết thời gian không', 'Will we arrive in time', 'Schedule Margin'],
+  [/budget|cost|ngan/, 'Chi phí có nằm trong ngân sách không', 'Is the mission within budget', 'Mission Cost Cap'],
   [/struct|bus|slot/, 'Kết cấu có chở nổi các thiết bị không', 'Can the structure carry the parts', 'Structural Capacity'],
 ];
 
@@ -422,12 +446,9 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
       <div class="cm4-head-text">
         <p class="cm4-tag">
           <span class="cm4-tag-step">${esc(t('stepTag'))}</span>
-          <span class="cm4-tag-sep" aria-hidden="true"></span>
-          <span class="cm4-tag-en">Step 3</span>
         </p>
         <h2 class="cm4-title">
           <span class="cm4-title-vi">${esc(t('title'))}</span>
-          <span class="cm4-title-en">${esc(e('title'))}</span>
         </h2>
         <p class="cm4-sub">
           <span class="cm4-sub-vi">${esc(t('subtitle'))}</span>
@@ -435,9 +456,9 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
         </p>
       </div>
       <ul class="cm4-counts" aria-live="polite">
-        <li class="cm4-count is-ok"><i class="cm4-dot is-green" aria-hidden="true"></i><b data-count="green">0</b><span>${esc(t('countsOk'))}</span></li>
-        <li class="cm4-count is-warn"><i class="cm4-dot is-yellow" aria-hidden="true"></i><b data-count="yellow">0</b><span>${esc(t('countsWarn'))}</span></li>
-        <li class="cm4-count is-fail"><i class="cm4-dot is-red" aria-hidden="true"></i><b data-count="red">0</b><span>${esc(t('countsFail'))}</span></li>
+        <li class="cm4-count is-ok"><i class="cm4-dot is-green" aria-hidden="true"></i><b data-count="green">0</b><span data-count-label="ok">${esc(t('countsOk'))}</span></li>
+        <li class="cm4-count is-warn"><i class="cm4-dot is-yellow" aria-hidden="true"></i><b data-count="yellow">0</b><span data-count-label="warn">${esc(t('countsWarn'))}</span></li>
+        <li class="cm4-count is-fail"><i class="cm4-dot is-red" aria-hidden="true"></i><b data-count="red">0</b><span data-count-label="fail">${esc(t('countsFail'))}</span></li>
       </ul>
     </header>
 
@@ -447,25 +468,27 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
         <p class="cm4-empty" hidden></p>
 
         <ul class="cm4-legend" aria-hidden="true">
-          <li><i class="cm4-dot is-green"></i><span>${esc(t('legendOk'))}</span></li>
-          <li><i class="cm4-dot is-yellow"></i><span>${esc(t('legendWarn'))}</span></li>
-          <li><i class="cm4-dot is-red"></i><span>${esc(t('legendFail'))}</span></li>
+          <li><i class="cm4-dot is-green"></i><span data-legend="ok">${esc(t('legendOk'))}</span></li>
+          <li><i class="cm4-dot is-yellow"></i><span data-legend="warn">${esc(t('legendWarn'))}</span></li>
+          <li><i class="cm4-dot is-red"></i><span data-legend="fail">${esc(t('legendFail'))}</span></li>
         </ul>
       </div>
 
       <aside class="cm4-col-side">
         <div class="cm4-gauges-panel">
           <h3 class="cm4-side-title">
-            <span>${esc(t('gaugesTitle'))}</span>
-            <em>${esc(e('gaugesTitle'))}</em>
+            <span data-side="gaugesTitle">${esc(t('gaugesTitle'))}</span>
           </h3>
           <div class="cm4-gauges-list"></div>
+          <div class="cm4-budget-row" hidden>
+            <span class="cm4-budget-k"></span>
+            <strong class="cm4-budget-v"></strong>
+          </div>
         </div>
 
         <div class="cm4-switches">
           <h3 class="cm4-side-title">
-            <span>${esc(t('switchesTitle'))}</span>
-            <em>${esc(e('switchesTitle'))}</em>
+            <span data-side="switchesTitle">${esc(t('switchesTitle'))}</span>
           </h3>
           <p class="cm4-side-sub">${esc(t('switchesSub'))}</p>
           <div class="cm4-switch-list"></div>
@@ -475,13 +498,13 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
         <div class="cm4-launch">
           <button type="button" class="cm4-launch-btn" disabled aria-describedby="cm4-block-msg">
             <span class="cm4-launch-label">${esc(t('launch'))}</span>
-            <span class="cm4-launch-sub">${esc(t('launchEn'))}</span>
             <svg class="cm4-launch-lock" viewBox="0 0 16 16" fill="none" stroke="currentColor"
                  stroke-width="1.5" aria-hidden="true">
               <rect x="3.4" y="7.2" width="9.2" height="6.4" rx="1"></rect>
               <path d="M5.7 7.2V5.1a2.3 2.3 0 0 1 4.6 0v2.1"></path>
             </svg>
           </button>
+          <button type="button" class="cm4-force-btn" hidden>${esc(t('forceLaunch'))}</button>
           <p class="cm4-block-msg" id="cm4-block-msg" role="status" aria-live="polite"></p>
         </div>
       </aside>
@@ -489,7 +512,7 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
 
     <footer class="cm4-foot">
       <span class="cm4-foot-rule"></span>
-      <p class="cm4-foot-note">${esc(t('footNote'))}<em>${esc(t('footNoteEn'))}</em></p>
+      <p class="cm4-foot-note">${esc(t('footNote'))}</p>
     </footer>
   `;
   container.appendChild(root);
@@ -499,7 +522,11 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
   const switchListEl = root.querySelector('.cm4-switch-list');
   const switchNoteEl = root.querySelector('.cm4-switch-note');
   const launchBtn = root.querySelector('.cm4-launch-btn');
+  const forceBtn = root.querySelector('.cm4-force-btn');
   const blockMsg = root.querySelector('.cm4-block-msg');
+  const budgetRow = root.querySelector('.cm4-budget-row');
+  const budgetKeyEl = root.querySelector('.cm4-budget-k');
+  const budgetValEl = root.querySelector('.cm4-budget-v');
   const countEls = {
     green: root.querySelector('[data-count="green"]'),
     yellow: root.querySelector('[data-count="yellow"]'),
@@ -552,21 +579,18 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
       <div class="cm4-nav-left">
         <button type="button" class="cm4-nav-btn cm4-nav-prev">
           <span class="cm4-nav-prev-vi">${esc(t('navPrev'))}</span>
-          <span class="cm4-nav-prev-en">${esc(e('navPrev'))}</span>
         </button>
       </div>
       <div class="cm4-nav-center">
         <div class="cm4-log-title">
           <span>${esc(t('logTitle'))}</span>
-          <em>${esc(e('logTitle'))}</em>
         </div>
         <ul class="cm4-log-list" role="list"></ul>
         <div class="cm4-log-compact" hidden></div>
       </div>
       <div class="cm4-nav-right">
-        <button type="button" class="cm4-nav-btn cm4-nav-next">
+        <button type="button" class="cm4-nav-btn cm4-nav-next" disabled>
           <span class="cm4-nav-next-vi">${esc(t('navNext'))}</span>
-          <span class="cm4-nav-next-en">${esc(e('navNext'))}</span>
         </button>
       </div>
     `;
@@ -574,12 +598,12 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
 
     /* 6 phân hệ */
     const systems = [
-      { key: 'launcher', vi: t('sysLauncher'), en: e('sysLauncher') },
-      { key: 'power', vi: t('sysPower'), en: e('sysPower') },
-      { key: 'comms', vi: t('sysComms'), en: e('sysComms') },
-      { key: 'edl', vi: t('sysEdl'), en: e('sysEdl') },
-      { key: 'trajectory', vi: t('sysTrajectory'), en: e('sysTrajectory') },
-      { key: 'supplies', vi: t('sysSupplies'), en: e('sysSupplies') },
+      { key: 'launcher', strKey: 'sysLauncher' },
+      { key: 'power', strKey: 'sysPower' },
+      { key: 'comms', strKey: 'sysComms' },
+      { key: 'edl', strKey: 'sysEdl' },
+      { key: 'trajectory', strKey: 'sysTrajectory' },
+      { key: 'supplies', strKey: 'sysSupplies' },
     ];
 
     const logList = navBar.querySelector('.cm4-log-list');
@@ -587,9 +611,9 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
       const li = document.createElement('li');
       li.className = 'cm4-log-item';
       li.dataset.key = sys.key;
-      li.innerHTML = `<span class="cm4-log-vi">${esc(sys.vi)}</span><span class="cm4-log-en">${esc(sys.en)}</span>`;
+      li.innerHTML = `<span class="cm4-log-vi">${esc(t(sys.strKey))}</span>`;
       logList.appendChild(li);
-      checklistItems.push({ el: li, key: sys.key });
+      checklistItems.push({ el: li, key: sys.key, strKey: sys.strKey });
     });
 
     /* Sự kiện */
@@ -598,7 +622,9 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
     });
 
     navBar.querySelector('.cm4-nav-next').addEventListener('click', () => {
-      if (typeof onNext === 'function') onNext();
+      const btn = navBar.querySelector('.cm4-nav-next');
+      if (btn && btn.disabled) return;
+      onLaunchClick();
     });
 
     /* Responsive: thu gọn khi chật */
@@ -712,6 +738,29 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
       const descKey = labelKey + 'Desc';
       node.desc.textContent = langVi ? t(descKey) : e(descKey);
     });
+
+    if (budgetRow && budgetKeyEl && budgetValEl) {
+      const tot = state.totals || {};
+      if (Number.isFinite(tot.budgetMusd)) {
+        const cap = tot.budgetMusd;
+        const rem = Number.isFinite(tot.budgetRemainingMusd) ? tot.budgetRemainingMusd : (cap - (tot.costMusd || 0));
+        const remPct = Number.isFinite(tot.budgetRemainingPct) ? tot.budgetRemainingPct : (cap > 0 ? (rem / cap) * 100 : 0);
+        const bgStatus = (g.budget && g.budget.status) || (rem < 0 ? 'fail' : remPct < 4 ? 'warn' : 'ok');
+        budgetRow.hidden = false;
+        budgetRow.classList.remove('is-ok', 'is-warn', 'is-fail');
+        budgetRow.classList.add('is-' + bgStatus);
+        budgetKeyEl.textContent = t('budgetLabel');
+        budgetValEl.textContent = rem >= 0
+          ? fill(t('budgetOk'), {
+            rem: Math.round(rem).toLocaleString(),
+            cap: Math.round(cap).toLocaleString(),
+            pct: remPct.toFixed(1),
+          })
+          : fill(t('budgetOver'), { over: Math.round(-rem).toLocaleString() });
+      } else {
+        budgetRow.hidden = true;
+      }
+    }
   }
 
   /* ---------- cập nhật checklist 6 phân hệ ---------- */
@@ -724,11 +773,19 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
     checklistItems.forEach((item) => {
       const has = !!sel[item.key];
       item.el.classList.toggle('is-done', has);
+      const lbl = item.el.querySelector('.cm4-log-vi');
+      if (lbl && item.strKey) lbl.textContent = t(item.strKey);
       if (has) done++;
     });
 
-    /* Compact mode */
+    /* Compact mode & nav labels */
     if (navBar) {
+      const prevEl = navBar.querySelector('.cm4-nav-prev-vi');
+      if (prevEl) prevEl.textContent = t('navPrev');
+      const nextEl = navBar.querySelector('.cm4-nav-next-vi');
+      if (nextEl) nextEl.textContent = t('navNext');
+      const logTitleEl = navBar.querySelector('.cm4-log-title span');
+      if (logTitleEl) logTitleEl.textContent = t('logTitle');
       const compactEl = navBar.querySelector('.cm4-log-compact');
       if (compactEl) {
         compactEl.textContent = fill(t('logCompact'), { n: done });
@@ -761,7 +818,6 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
               <span class="cm4-light" aria-hidden="true"><i class="cm4-dot is-${status === 'green' ? 'green' : status === 'yellow' ? 'yellow' : 'red'}"></i></span>
               <span class="cm4-row-text">
                 <b class="cm4-row-label">${esc(getLang() === 'en' ? lb.en : lb.vi)}</b>
-                <em class="cm4-row-label-en">${esc(getLang() === 'en' ? lb.vi : lb.en)}</em>
                 <span class="cm4-row-nasa">(${esc(lb.nasa)})</span>
               </span>
               <span class="cm4-row-status">${esc(statusWord)}</span>
@@ -770,10 +826,9 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
             <div class="cm4-detail" id="cm4-detail-${esc(id)}" role="region" ${open ? '' : 'hidden'}>
               <p class="cm4-detail-k">${esc(t('cause'))}</p>
               <p class="cm4-detail-vi">${esc((getLang() === 'en' ? detailEn : detailVi) || t('emptyChecks'))}</p>
-              ${detailEn ? `<p class="cm4-detail-en">${esc(getLang() === 'en' ? detailVi : detailEn)}</p>` : ''}
               ${status === 'red' ? `
                 <p class="cm4-detail-warn">${esc(t('fixable'))}</p>
-                <button type="button" class="cm4-back">${esc(t('back'))}<em>Back to design</em></button>
+                <button type="button" class="cm4-back">${esc(t('back'))}</button>
               ` : ''}
             </div>
           </li>
@@ -852,20 +907,37 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
     const comp = complianceOf(state);
     const nuclear = hasNuclearPower(state);
     const red = counts.red;
+    const total = counts.green + counts.yellow + counts.red;
+    const greenRatio = total > 0 ? counts.green / total : 0;
     const missing = [];
     if (!comp.sterilized) missing.push(t('blockedSterilize'));
     if (nuclear && !comp.rtg_approved) missing.push(t('blockedRtg'));
 
     if (red > 0) {
+      const redCountText = getLang() === 'en' ? String(red) : viCount(red);
       missing.unshift(
-        red === 1 ? t('blockedRedOne') : fill(t('blockedRedMany'), { n: viCount(red) })
+        red === 1 ? t('blockedRedOne') : fill(t('blockedRedMany'), { n: redCountText })
       );
+    } else if (total > 0 && greenRatio < 0.8) {
+      missing.push(fill(t('blockedRatio'), { pct: Math.round(greenRatio * 100) }));
     }
 
-    const blocked = missing.length > 0;
+    const blocked = missing.length > 0 || (total > 0 && greenRatio < 0.8);
     launchBtn.disabled = blocked || launching;
     launchBtn.classList.toggle('is-ready', !blocked);
     launchBtn.setAttribute('aria-disabled', blocked ? 'true' : 'false');
+
+    if (forceBtn) {
+      forceBtn.hidden = red === 0 || launching;
+      forceBtn.disabled = launching;
+      forceBtn.textContent = t('forceLaunch');
+    }
+
+    const navNextBtn = navBar ? navBar.querySelector('.cm4-nav-next') : null;
+    if (navNextBtn) {
+      navNextBtn.disabled = blocked || launching;
+      navNextBtn.setAttribute('aria-disabled', (blocked || launching) ? 'true' : 'false');
+    }
 
     if (launching) {
       blockMsg.textContent = t('launching');
@@ -877,13 +949,37 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
       blockMsg.textContent = t('ready');
       blockMsg.classList.remove('is-block');
     }
-    return { blocked, comp, nuclear, red };
+    return { blocked, comp, nuclear, red, greenRatio };
+  }
+
+  function renderStaticText() {
+    root.setAttribute('aria-label', t('title'));
+    const set = (sel, key) => {
+      const el = root.querySelector(sel);
+      if (el) el.textContent = t(key);
+    };
+    set('.cm4-tag-step', 'stepTag');
+    set('.cm4-title-vi', 'title');
+    set('.cm4-sub-vi', 'subtitle');
+    set('.cm4-sub-nasa', 'subtitleNasa');
+    set('[data-count-label="ok"]', 'countsOk');
+    set('[data-count-label="warn"]', 'countsWarn');
+    set('[data-count-label="fail"]', 'countsFail');
+    set('[data-legend="ok"]', 'legendOk');
+    set('[data-legend="warn"]', 'legendWarn');
+    set('[data-legend="fail"]', 'legendFail');
+    set('[data-side="gaugesTitle"]', 'gaugesTitle');
+    set('[data-side="switchesTitle"]', 'switchesTitle');
+    set('.cm4-side-sub', 'switchesSub');
+    set('.cm4-launch-label', 'launch');
+    set('.cm4-foot-note', 'footNote');
   }
 
   /* ---------- vẽ lại toàn bộ ---------- */
 
   function render() {
     if (destroyed) return;
+    renderStaticText();
     const state = readState();
     lastState = state;
     const counts = renderChecks(state);
@@ -964,11 +1060,106 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
     engine.updateCompliance({ key, value });
   }
 
+  let activeConfirm = null;
+
+  function closeForceConfirm() {
+    if (!activeConfirm) return;
+    const c = activeConfirm;
+    activeConfirm = null;
+    document.removeEventListener('keydown', c.onKey, true);
+    c.el.remove();
+    if (forceBtn && forceBtn.isConnected && !forceBtn.hidden) {
+      forceBtn.focus({ preventScroll: true });
+    }
+  }
+
+  function openForceConfirm(redCount) {
+    closeForceConfirm();
+    const dlg = document.createElement('div');
+    dlg.className = 'cm4-confirm';
+    dlg.setAttribute('role', 'alertdialog');
+    dlg.setAttribute('aria-modal', 'true');
+    dlg.setAttribute('aria-labelledby', 'cm4-confirm-t');
+    dlg.setAttribute('aria-describedby', 'cm4-confirm-d');
+    dlg.innerHTML = `
+      <div class="cm4-confirm-scrim" data-cancel></div>
+      <div class="cm4-confirm-panel">
+        <h4 class="cm4-confirm-title" id="cm4-confirm-t">${esc(t('forceConfirmTitle'))}</h4>
+        <p class="cm4-confirm-body" id="cm4-confirm-d">${esc(fill(t('forceConfirmBody'), { n: redCount }))}</p>
+        <div class="cm4-confirm-acts">
+          <button type="button" class="cm4-confirm-cancel" data-cancel>${esc(t('forceConfirmCancel'))}</button>
+          <button type="button" class="cm4-confirm-yes" data-yes>${esc(t('forceConfirmYes'))}</button>
+        </div>
+      </div>
+    `;
+    const onKey = (ev) => {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeForceConfirm();
+      }
+    };
+    dlg.addEventListener('click', (ev) => {
+      if (ev.target.closest('[data-cancel]')) {
+        closeForceConfirm();
+      } else if (ev.target.closest('[data-yes]')) {
+        closeForceConfirm();
+        executeForceLaunch();
+      }
+    });
+    document.addEventListener('keydown', onKey, true);
+    root.appendChild(dlg);
+    activeConfirm = { el: dlg, onKey };
+    const cancelBtn = dlg.querySelector('.cm4-confirm-cancel');
+    if (cancelBtn) cancelBtn.focus({ preventScroll: true });
+  }
+
+  function executeForceLaunch() {
+    if (launching) return;
+    const state = readState();
+    const counts = renderCountsFromState(state);
+    if (counts.red <= 0) return;
+
+    launching = true;
+    renderLaunch(state, counts);
+
+    let res = null;
+    if (typeof engine.launchMission === 'function') {
+      try {
+        res = engine.launchMission({ force: true });
+      } catch {
+        res = null;
+      }
+    }
+    launching = false;
+    render();
+    if (res && res.ok) {
+      if (typeof onNext === 'function') {
+        const delay = motionOn ? 420 : 0;
+        if (delay) setTimeout(() => { if (!destroyed) onNext(); }, delay);
+        else onNext();
+      }
+    } else if (res && (res.messageVi || res.messageEn)) {
+      blockMsg.textContent = getLang() === 'en' ? (res.messageEn || res.messageVi) : (res.messageVi || res.messageEn);
+      blockMsg.classList.add('is-block');
+    }
+  }
+
+  function onForceClick() {
+    if (launching) return;
+    const state = readState();
+    const counts = renderCountsFromState(state);
+    if (counts.red <= 0) return;
+    openForceConfirm(counts.red);
+  }
+
   function onLaunchClick() {
     if (launchBtn.disabled || launching) return;
     const state = readState();
     const counts = renderCountsFromState(state);
-    if (counts.red > 0) return;
+    const total = counts.green + counts.yellow + counts.red;
+    const greenRatio = total > 0 ? counts.green / total : 0;
+    if (counts.red > 0 || (total > 0 && greenRatio < 0.8)) return;
     const comp = complianceOf(state);
     if (!comp.sterilized) return;
     if (hasNuclearPower(state) && !comp.rtg_approved) return;
@@ -977,12 +1168,19 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
     renderLaunch(state, counts);
     launchBtn.classList.add('is-firing');
 
+    let res = null;
     if (typeof engine.launchMission === 'function') {
       try {
-        engine.launchMission();
+        res = engine.launchMission();
       } catch {
         /* engine hỏng thì vẫn để người chơi đi tiếp, app sẽ báo lỗi */
       }
+    }
+    if (res && res.ok === false) {
+      launching = false;
+      launchBtn.classList.remove('is-firing');
+      render();
+      return;
     }
     if (typeof onNext === 'function') {
       const delay = motionOn ? 420 : 0;
@@ -1001,6 +1199,7 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
   listEl.addEventListener('keydown', onListKey);
   switchListEl.addEventListener('click', onSwitchClick);
   launchBtn.addEventListener('click', onLaunchClick);
+  if (forceBtn) forceBtn.addEventListener('click', onForceClick);
 
   /* ---------- nghe engine ---------- */
 
@@ -1029,6 +1228,7 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
     refresh: render,
     destroy() {
       destroyed = true;
+      closeForceConfirm();
       document.documentElement.classList.remove('cml4-mounted');
       if (typeof offLang === 'function') offLang();
       unsubs.forEach((u) => { try { u(); } catch { /* bỏ qua */ } });
@@ -1037,6 +1237,7 @@ export function mountCml4({ container, engine, onNext, actionsContainer } = {}) 
       listEl.removeEventListener('keydown', onListKey);
       switchListEl.removeEventListener('click', onSwitchClick);
       launchBtn.removeEventListener('click', onLaunchClick);
+      if (forceBtn) forceBtn.removeEventListener('click', onForceClick);
       if (navBar && navBar.parentNode) navBar.parentNode.removeChild(navBar);
       root.remove();
     },

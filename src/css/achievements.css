@@ -1,0 +1,306 @@
+/* ============================================================
+   css/achievements.css
+   Bộ sưu tập Kết thúc (Thành tựu).
+   Dùng biến từ css/tokens.css, mọi cỡ chữ >= 12px.
+   ============================================================ */
+
+.ach-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 960;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  font-family: var(--st-font-body);
+  font-size: var(--st-size-base);
+  color: var(--tx);
+  opacity: 0;
+  transition: opacity var(--st-dur-move) var(--st-ease-out);
+}
+
+.ach-overlay.is-open {
+  opacity: 1;
+}
+
+.ach-overlay[hidden] {
+  display: none;
+}
+
+.ach-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 6, 9, .86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+html[data-quality="low"] .ach-backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.ach-panel {
+  position: relative;
+  width: min(960px, 100%);
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--st-gap-md);
+  padding: var(--st-pad-sub);
+  background: linear-gradient(168deg, var(--bg-raise) 0%, var(--bg-panel) 48%, var(--bg-deep) 100%);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--st-radius-lg);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, .68), inset 0 1px 0 rgba(255, 255, 255, .05);
+  overflow: hidden;
+  outline: none;
+}
+
+.ach-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--st-gap-sm);
+  padding-bottom: var(--st-gap-sm);
+  border-bottom: 1px solid var(--line);
+}
+
+.ach-head > div:first-child {
+  padding-left: 12px;
+  border-left: 2px solid var(--amber);
+}
+
+.ach-eyebrow {
+  margin: 0 0 4px;
+  font-family: var(--st-font-mono);
+  font-size: var(--st-size-label);
+  letter-spacing: var(--st-track-label);
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.ach-title {
+  margin: 0;
+  font-family: var(--st-font-display);
+  font-size: clamp(1.25rem, 1rem + .9vw, 1.6rem);
+  font-weight: 600;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  color: var(--tx-bright);
+}
+
+.ach-head-right {
+  display: flex;
+  align-items: center;
+  gap: var(--st-gap-sm);
+}
+
+.ach-counter {
+  padding: 6px 12px;
+  font-family: var(--st-font-mono);
+  font-size: var(--st-size-label);
+  font-weight: 600;
+  color: var(--amber);
+  background: var(--bg-inset);
+  border: 1px solid var(--amber-dim);
+  border-radius: var(--st-radius);
+  white-space: nowrap;
+}
+
+.ach-close {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--tx-soft);
+  background: var(--bg-inset);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--st-radius);
+  cursor: pointer;
+  transition: color var(--st-dur-fast) linear, border-color var(--st-dur-fast) linear;
+}
+.ach-close svg { display: block; }
+
+.ach-close:hover,
+.ach-close:focus-visible {
+  color: var(--amber);
+  border-color: var(--amber);
+  outline: none;
+}
+
+.ach-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--st-gap-md);
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.ach-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-inset);
+  border: 1px solid var(--line);
+  border-radius: var(--st-radius-lg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
+  overflow: hidden;
+  transition: border-color var(--st-dur-fast) ease,
+              box-shadow var(--st-dur-move) var(--st-ease-out),
+              transform var(--st-dur-move) var(--st-ease-out);
+}
+
+.ach-card.is-unlocked {
+  border-color: var(--amber-dim);
+}
+
+.ach-card.is-unlocked:hover,
+.ach-card.is-unlocked:focus-within {
+  border-color: var(--amber);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .45),
+              0 0 16px var(--amber-glow),
+              inset 0 1px 0 rgba(255, 255, 255, .08);
+  transform: translateY(-2px);
+}
+
+.ach-card.is-locked:hover {
+  border-color: var(--line-strong);
+}
+
+.ach-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--bg-void);
+  overflow: hidden;
+}
+
+.ach-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ach-card.is-locked .ach-img {
+  filter: blur(12px) brightness(.18) grayscale(1);
+  transform: scale(1.08);
+}
+
+.ach-silhouette {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at center, rgba(22, 29, 41, .45), rgba(7, 9, 13, .88));
+  font-family: var(--st-font-mono);
+  font-size: clamp(1.25rem, 1.1rem + .6vw, 1.6rem);
+  font-weight: 700;
+  letter-spacing: .16em;
+  color: var(--tx-dim);
+}
+
+.ach-grade {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 8px;
+  font-family: var(--st-font-mono);
+  font-size: var(--st-size-label);
+  font-weight: 700;
+  color: var(--bg-void);
+  background: var(--amber);
+  border-radius: var(--st-radius);
+}
+
+.ach-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--st-gap-sm);
+}
+
+.ach-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-family: var(--st-font-mono);
+  font-size: var(--st-size-label);
+  color: var(--cyan);
+}
+
+.ach-card.is-locked .ach-meta {
+  color: var(--tx-dim);
+}
+
+.ach-card-title {
+  margin: 0;
+  font-size: var(--st-size-body);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--tx-bright);
+}
+
+.ach-card.is-locked .ach-card-title {
+  color: var(--tx-dim);
+}
+
+.ach-date {
+  margin: 0;
+  font-family: var(--st-font-mono);
+  font-size: var(--st-size-label);
+  color: var(--tx-soft);
+}
+
+.ach-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--st-gap-sm);
+  padding-top: var(--st-gap-sm);
+  border-top: 1px solid var(--line);
+}
+
+.ach-hint {
+  margin: 0;
+  font-family: var(--st-font-mono);
+  font-size: var(--st-size-label);
+  color: var(--tx-dim);
+}
+
+@media (max-width: 780px) {
+  .ach-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .ach-grid {
+    grid-template-columns: 1fr;
+  }
+  .ach-head {
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ach-overlay,
+  .ach-close,
+  .ach-card {
+    transition: none;
+  }
+  .ach-card.is-unlocked:hover {
+    transform: none;
+  }
+}
+
+html.motion-off .ach-overlay,
+html.motion-off .ach-close,
+html.motion-off .ach-card {
+  transition: none;
+}
+
+html.motion-off .ach-card.is-unlocked:hover {
+  transform: none;
+}

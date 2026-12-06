@@ -22,16 +22,12 @@
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: clamp(10px, 1.2vw, 16px);
+  gap: 8px;
   min-height: 100%;
-  padding: clamp(14px, 2vw, 26px) clamp(14px, 2.2vw, 32px) clamp(18px, 2.2vw, 30px);
+  padding: clamp(10px, 1.3vw, 18px) clamp(14px, 2vw, 28px) clamp(12px, 1.4vw, 20px);
   font-family: var(--st-font-body);
   font-size: var(--st-size-base);
   color: var(--tx);
-  /* Nền phải trong suốt: ảnh xưởng lắp ráp nằm ở .cml3-stage::before,
-     nền đặc ở đây sẽ phủ kín nó, nên màn chỉ còn một khối màu.
-     The background has to stay transparent: the bay artwork lives in
-     .cml3-stage::before, and an opaque fill here paints over it. */
   background: transparent;
   box-sizing: border-box;
   overflow-x: hidden;
@@ -125,26 +121,22 @@
    - line-height 1,6 giữ nguyên: đó đã đúng chuẩn cho body. */
 .cml3-lead {
   margin: 0;
-  max-width: 62ch;
-  font-size: clamp(1rem, .95rem + .22vw, 1.14rem);
-  line-height: 1.6;
+  max-width: 78ch;
+  font-size: clamp(.86rem, .82rem + .14vw, .96rem);
+  line-height: 1.42;
   color: var(--tx-soft);
+  opacity: .88;
 }
 
 /* ---------- lưới ba vùng ---------- */
 
 .cml3-grid {
   display: grid;
-  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr) minmax(272px, 330px);
-  gap: clamp(12px, 1.4vw, 20px);
-  align-items: start;
-  /* Lưới có sàn chiều cao tối thiểu để nội dung không bị ép dẹp.
-     Trước đây flex:1 1 auto + min-height:0 khiến lưới co lại vừa khung,
-     làm cột trái chỉ còn 273px ở màn 1366x768, thẻ bị cắt chữ. Nay cho
-     sàn 620px: nếu khung chứa cao hơn thì lưới giãn, nếu thấp hơn thì
-     khung chứa (.p2-stage-inner) tự cuộn dọc, thẻ không bị cắt. */
-  flex: 0 1 auto;
-  min-height: min(620px, 100%);
+  grid-template-columns: minmax(292px, 334px) minmax(0, 1fr) minmax(248px, 288px);
+  gap: clamp(10px, 1.2vw, 18px);
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
   grid-template-rows: minmax(0, 1fr);
   align-items: stretch;
 }
@@ -160,6 +152,7 @@
      thanh trạng thái và thanh thao tác của khung Giai đoạn 2. */
   min-height: 0;
   flex: 0 1 auto;
+  overflow-x: hidden;
   overflow-y: auto;
   padding-right: 4px;
   scrollbar-width: thin;
@@ -170,6 +163,7 @@
   border: 1px solid var(--line);
   border-radius: var(--cml3-radius);
   background: linear-gradient(170deg, var(--bg-panel), var(--bg-deep));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   overflow: hidden;
   /* KHÔNG cho co: nếu để flex-shrink mặc định (=1), nhóm sẽ bị ép
      nhỏ lại cho vừa cột trái, làm thẻ bên trong bị cắt chữ. Thay vào
@@ -182,12 +176,45 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 10px 10px 14px;
+  padding: 10px 10px 10px 12px;
   border-bottom: 1px solid var(--line-hair);
-  background: color-mix(in srgb, var(--bg-raise) 70%, var(--bg-panel));
+  background: color-mix(in srgb, var(--bg-raise) 74%, var(--bg-panel));
 }
 
-.cml3-group-titles { min-width: 0; }
+.cml3-group-ico {
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid color-mix(in srgb, var(--cyan) 36%, var(--line));
+  border-radius: var(--cml3-radius);
+  background:
+    radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--cyan) 18%, transparent), var(--bg-deep) 76%);
+  color: var(--cyan);
+  overflow: hidden;
+}
+
+.cml3-group-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cml3-group-ico-fb {
+  display: none;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.cml3-group-ico-fb svg { width: 22px; height: 22px; }
+.cml3-group-ico.no-art .cml3-group-img { display: none; }
+.cml3-group-ico.no-art .cml3-group-ico-fb { display: grid; }
+
+.cml3-group-titles { min-width: 0; flex: 1 1 auto; }
 
 .cml3-group-title {
   margin: 0;
@@ -204,6 +231,7 @@
   font-size: var(--st-size-cap);
   letter-spacing: .05em;
   color: var(--tx-dim);
+  opacity: .85;
 }
 
 /* Nút [?]: 44px, chạm được trên điện thoại. */
@@ -241,137 +269,189 @@
   padding: 10px;
 }
 
-/* ---------- thẻ linh kiện ---------- */
+/* ---------- thẻ linh kiện (image-led) ---------- */
 
 .cml3-opt {
   display: grid;
-  grid-template-columns: 54px minmax(0, 1fr);
+  grid-template-columns: 96px minmax(0, 1fr);
   gap: 12px;
-  align-items: start;
+  align-items: center;
   width: 100%;
   min-height: 44px;
-  padding: 11px 12px;
+  padding: 8px 10px;
   text-align: left;
   border: 1px solid var(--line);
-  border-left: 3px solid transparent;
-  border-radius: var(--st-radius);
-  background: var(--bg-inset);
+  border-radius: var(--cml3-radius);
+  background: var(--bg-deep);
   color: inherit;
   font: inherit;
   cursor: pointer;
   transition: border-color var(--st-dur-move) var(--st-ease-out),
               background-color var(--st-dur-move) var(--st-ease-out),
+              box-shadow var(--st-dur-move) var(--st-ease-out),
+              opacity var(--st-dur-move) var(--st-ease-out),
               transform var(--st-dur-move) var(--st-ease-out);
 }
 
 .cml3-opt:hover {
-  border-color: color-mix(in srgb, var(--cyan) 48%, var(--line));
-  background: color-mix(in srgb, var(--cyan) 6%, var(--bg-inset));
+  border-color: color-mix(in srgb, var(--cyan) 56%, var(--line));
+  background: color-mix(in srgb, var(--cyan) 7%, var(--bg-panel));
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--bg-void) 50%, transparent);
   transform: translateX(2px);
 }
 
 .cml3-opt:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
 .cml3-opt.is-picked {
-  border-color: color-mix(in srgb, var(--amber) 62%, var(--line));
-  border-left-color: var(--amber);
+  border-color: var(--amber);
   background:
-    radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--amber) 16%, transparent), transparent 70%),
-    var(--bg-inset);
+    radial-gradient(120% 100% at 0% 0%, color-mix(in srgb, var(--amber) 14%, transparent), transparent 68%),
+    var(--bg-panel);
+  box-shadow:
+    0 0 0 1px var(--amber),
+    0 0 18px var(--amber-glow);
+}
+
+.cml3-opt.is-invalid:not(.is-picked) {
+  opacity: .56;
+  border-color: color-mix(in srgb, var(--fail) 34%, var(--line));
+}
+
+.cml3-opt.is-invalid:not(.is-picked):hover {
+  opacity: .84;
 }
 
 .cml3-opt-art {
   position: relative;
   display: grid;
   place-items: center;
-  width: 54px;
-  height: 54px;
+  width: 96px;
+  height: 96px;
   border: 1px solid color-mix(in srgb, var(--cyan) 28%, var(--line));
-  border-radius: var(--st-radius);
-  background: radial-gradient(circle at 50% 26%, color-mix(in srgb, var(--cyan) 16%, transparent), transparent 74%),
-              var(--bg-void);
+  border-radius: var(--cml3-radius);
+  background:
+    radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--cyan) 22%, transparent), var(--bg-deep) 74%);
   color: var(--cyan);
   overflow: hidden;
-  transition: color var(--st-dur-move), border-color var(--st-dur-move);
+  transition: color var(--st-dur-move), border-color var(--st-dur-move), box-shadow var(--st-dur-move);
+}
+
+.cml3-opt-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 46%,
+    color-mix(in srgb, var(--cyan) 14%, transparent) 0%,
+    transparent 60%,
+    rgba(7, 9, 13, 0.36) 100%);
 }
 
 .cml3-opt.is-picked .cml3-opt-art {
   color: var(--amber);
-  border-color: color-mix(in srgb, var(--amber) 50%, var(--line));
-  background: radial-gradient(circle at 50% 26%, color-mix(in srgb, var(--amber) 20%, transparent), transparent 74%),
-              var(--bg-void);
+  border-color: var(--amber);
+  background:
+    radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--amber) 26%, transparent), var(--bg-deep) 74%);
+  box-shadow: 0 0 16px var(--amber-glow);
 }
 
-/* Ảnh thật 128x128 webp: phủ kín khung, nền trong suốt nên màu viền
-   vẫn lộ ra. Nếu ảnh lỗi (file 404) thì ẩn ảnh và lộ SVG fallback. */
+.cml3-opt.is-picked .cml3-opt-art::after {
+  background: radial-gradient(circle at 50% 46%,
+    color-mix(in srgb, var(--amber) 18%, transparent) 0%,
+    transparent 60%,
+    rgba(7, 9, 13, 0.30) 100%);
+}
+
 .cml3-opt-img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
   display: block;
 }
 
-/* ẢNH LÀ MẶC ĐỊNH, SVG CHỈ LÀ DỰ PHÒNG.
-   Trước đây chiều ưu tiên bị ngược: ảnh chỉ hiện khi có class .is-art-ready,
-   mà class đó chỉ được gắn qua sự kiện 'load'. Sự kiện đó bắn ngay khi ảnh
-   tải xong, thường TRƯỚC khi listener được gắn, nên class không bao giờ
-   xuất hiện và người chơi chỉ thấy khung đen trống dù file đã tải đúng
-   (đo được naturalWidth = 128 cho cả 9 ảnh). Nay đảo lại: ảnh hiện ngay,
-   SVG ẩn đi; chỉ khi ảnh lỗi thì JS gắn .no-art để lộ lại SVG. */
 .cml3-opt-art .cml3-ico-fallback { display: none; }
 .cml3-opt-art.no-art .cml3-ico-fallback { display: grid; }
 .cml3-opt-art.no-art .cml3-opt-img { display: none; }
-.cml3-opt-art.is-art-ready { background: var(--bg-void); }
+.cml3-opt-art.is-art-ready { background-color: var(--bg-deep); }
 
-.cml3-ico, .cml3-ico-fallback { width: 38px; height: 38px; }
+.cml3-ico, .cml3-ico-fallback { width: 44px; height: 44px; }
 .cml3-ico-fallback { display: grid; place-items: center; }
-.cml3-ico-fallback svg { width: 38px; height: 38px; }
+.cml3-ico-fallback svg { width: 44px; height: 44px; }
 
 .cml3-opt-main {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cml3-opt-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 6px;
   min-width: 0;
 }
 
 .cml3-opt-name {
-  font-size: .88rem;
-  font-weight: 600;
-  line-height: 1.35;
+  flex: 1 1 auto;
+  min-width: max-content;
+  font-family: var(--st-font-display);
+  font-size: 1.04rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  line-height: 1.2;
   color: var(--tx-bright);
 }
 
+.cml3-opt-badge {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--fail) 58%, transparent);
+  border-radius: var(--cml3-radius);
+  background: color-mix(in srgb, var(--fail) 16%, var(--bg-void));
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--fail);
+  white-space: nowrap;
+}
+
+.cml3-opt-badge[hidden] { display: none; }
+
 .cml3-opt-nasa {
-  font-size: var(--st-size-cap);
-  letter-spacing: .04em;
-  color: var(--tx-dim);
+  font-size: 12px;
+  letter-spacing: .03em;
+  color: var(--tx-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cml3-opt-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 8px;
-  margin-top: 7px;
+  gap: 5px;
+  margin-top: 3px;
 }
 
-/* Chip thông số: nền mỏng, viền nhẹ, đọc nhanh như nhãn kỹ thuật.
-   Mỗi chip là một cặp NHÃN + GIÁ_TRỊ. Nhãn viết hoa nhỏ, giá trị mono. */
-/* Chip thông số (khối lượng, chi phí, công suất). Đo được 11,2px cho giá
-   trị và 9,9px cho nhãn in hoa — hai cỡ nhỏ nhất trên cả màn lắp ráp, mà
-   đây lại là số người chơi phải so sánh giữa các linh kiện. Nâng lên và
-   tăng đệm để chip có khoảng thở, không dính vào nhau khi xuống hai hàng. */
 .cml3-stat {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
-  padding: 4px 9px;
-  border: 1px solid color-mix(in srgb, var(--line-strong) 70%, transparent);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--bg-raise) 50%, transparent);
-  font-size: clamp(.8rem, .78rem + .08vw, .86rem);
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--cml3-radius);
+  background: var(--bg-inset);
+  font-size: 12px;
   color: var(--tx-soft);
-  line-height: 1.35;
+  line-height: 1.3;
   white-space: nowrap;
+}
+
+.cml3-opt.is-picked .cml3-stat {
+  border-color: color-mix(in srgb, var(--amber) 48%, var(--line));
 }
 
 .cml3-stat-k {
@@ -384,14 +464,25 @@
 
 .cml3-stat-val {
   font-family: var(--st-font-mono);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--tx-bright);
 }
 
 /* Chip công suất: dương (phát điện) màu xanh, âm (tiêu thụ) màu hổ phách. */
-.cml3-stat[data-kind="power-pos"] { border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); color: var(--ok); }
+.cml3-stat[data-kind="power-pos"] {
+  border-color: color-mix(in srgb, var(--ok) 55%, var(--line));
+  background: color-mix(in srgb, var(--ok) 12%, var(--bg-void));
+  box-shadow: 0 0 10px var(--ok-glow);
+  color: var(--ok);
+}
 .cml3-stat[data-kind="power-pos"] .cml3-stat-val { color: var(--ok); }
-.cml3-stat[data-kind="power-neg"] { border-color: color-mix(in srgb, var(--amber) 50%, var(--line)); color: var(--amber); }
+.cml3-stat[data-kind="power-neg"] {
+  border-color: color-mix(in srgb, var(--amber) 55%, var(--line));
+  background: color-mix(in srgb, var(--amber) 12%, var(--bg-void));
+  box-shadow: 0 0 10px var(--amber-glow);
+  color: var(--amber);
+}
 .cml3-stat[data-kind="power-neg"] .cml3-stat-val { color: var(--amber); }
 
 /* Mô tả đánh đổi của từng linh kiện. Đo được hai lỗi cùng lúc trên đoạn
@@ -401,10 +492,11 @@
    không phải mờ nhất. Nâng cỡ chữ và đổi sang màu sáng hơn.
    line-height 1,5 giữ nguyên, đúng cho thân bài cỡ nhỏ. */
 .cml3-opt-trade {
-  margin-top: 6px;
-  font-size: clamp(.86rem, .83rem + .13vw, .94rem);
-  line-height: 1.6;
+  margin-top: 5px;
+  font-size: clamp(.82rem, .8rem + .1vw, .88rem);
+  line-height: 1.48;
   color: var(--tx-soft);
+  opacity: .85;
   /* BỎ line-clamp: thẻ phải hiển thị TRỌN VẸN mô tả, không cắt chữ.
      Nếu thiếu chỗ thì cột trái cuộn dọc, không cắt từng thẻ. */
 }
@@ -429,8 +521,39 @@
     color-mix(in srgb, var(--bg-panel) 72%, transparent),
     color-mix(in srgb, var(--bg-deep) 58%, transparent) 62%,
     transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   overflow: hidden;
   min-width: 0;
+}
+
+/* Bốn góc reticle/bracket kiểu khung CAD lắp ráp tàu */
+.cml3-stage::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  z-index: 3;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--cyan) 62%, transparent), color-mix(in srgb, var(--cyan) 62%, transparent)),
+    linear-gradient(to bottom, color-mix(in srgb, var(--cyan) 62%, transparent), color-mix(in srgb, var(--cyan) 62%, transparent)),
+    linear-gradient(to left, color-mix(in srgb, var(--cyan) 62%, transparent), color-mix(in srgb, var(--cyan) 62%, transparent)),
+    linear-gradient(to bottom, color-mix(in srgb, var(--cyan) 62%, transparent), color-mix(in srgb, var(--cyan) 62%, transparent)),
+    linear-gradient(to right, color-mix(in srgb, var(--cyan) 62%, transparent), color-mix(in srgb, var(--cyan) 62%, transparent)),
+    linear-gradient(to top, color-mix(in srgb, var(--cyan) 62%, transparent), color-mix(in srgb, var(--cyan) 62%, transparent)),
+    linear-gradient(to left, color-mix(in srgb, var(--cyan) 62%, transparent), color-mix(in srgb, var(--cyan) 62%, transparent)),
+    linear-gradient(to top, color-mix(in srgb, var(--cyan) 62%, transparent), color-mix(in srgb, var(--cyan) 62%, transparent));
+  background-size:
+    16px 2px, 2px 16px,
+    16px 2px, 2px 16px,
+    16px 2px, 2px 16px,
+    16px 2px, 2px 16px;
+  background-position:
+    top left, top left,
+    top right, top right,
+    bottom left, bottom left,
+    bottom right, bottom right;
+  background-repeat: no-repeat;
+  opacity: .72;
 }
 
 /* Ảnh nền xưởng lắp ráp: lớp sau cùng của sân khấu. Con tàu SVG nằm
@@ -461,36 +584,40 @@
 
 .cml3-stage-head {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--st-gap-md);
-  padding: 12px 16px;
+  gap: 6px 12px;
+  padding: 8px 14px;
   border-bottom: 1px solid var(--line-hair);
-  background: color-mix(in srgb, var(--bg-raise) 62%, transparent);
+  background: color-mix(in srgb, var(--bg-raise) 72%, transparent);
   backdrop-filter: blur(10px);
 }
 
 .cml3-stage-title {
   margin: 0;
   font-family: var(--st-font-display);
-  font-size: 1.1rem;
+  font-size: 1.04rem;
   font-weight: 600;
-  letter-spacing: .06em;
+  letter-spacing: .05em;
   text-transform: uppercase;
   color: var(--tx-bright);
+  white-space: nowrap;
 }
 
 .cml3-stage-sub {
-  margin: 2px 0 0;
-  font-size: .76rem;
-  color: var(--tx-dim);
+  margin: 1px 0 0;
+  font-size: 12px;
+  color: var(--tx-soft);
 }
 
 .cml3-stage-read {
   display: flex;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 6px 12px;
   margin: 0;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .cml3-stage-read dt {
@@ -515,15 +642,10 @@
   flex: 1 1 auto;
   display: grid;
   place-items: center;
-  min-height: 0;
-  padding: 10px;
+  min-height: 235px;
+  padding: 8px;
   overflow: hidden;
-  /* Grid row phải có chiều cao xác định (1fr) thì percentage height của
-     tàu mới resolve được. Mặc định auto khiến row cao theo nội dung,
-     height:100% trên tàu không resolve, tàu tràn ra ngoài. */
   grid-template-rows: 1fr;
-  /* Nền trong suốt để ảnh xưởng ở .cml3-stage::before lộ ra. Chỉ giữ một
-     vệt tối rất nhẹ ở đáy, đủ để chân tàu có chỗ bám, không phủ mất ảnh. */
   background:
     radial-gradient(70% 60% at 50% 42%, color-mix(in srgb, var(--cyan) 10%, transparent), transparent 72%),
     linear-gradient(180deg, transparent 0%, transparent 62%, color-mix(in srgb, var(--bg-void) 58%, transparent) 100%);
@@ -586,20 +708,12 @@
   position: relative;
   z-index: 2;
   display: block;
-  /* Chiều cao làm chủ đạo: tàu phải vừa KHUNG VẼ theo chiều dọc.
-     Trước đây width cố định 420px và height:auto, nên khi khung vẽ thấp
-     (màn 1366x768 khung chỉ 161px) tàu cao 672px tràn ra ngoài, bị cắt
-     cả đầu lẫn chân. Đổi sang height-driven + aspect-ratio giữ tỉ lệ
-     khung tàu 400:640, width tự co theo. */
   width: auto;
   height: 100%;
-  max-width: 100%;
-  max-height: 100%;
+  max-width: min(100%, 210px);
+  max-height: 260px;
   aspect-ratio: 400 / 640;
   overflow: visible;
-  /* viền tối quanh silhouette để tách khỏi nền ảnh, cộng một quầng sáng
-     mảnh phía sau. Hai lớp drop-shadow: lớp đầu là bóng đổ, lớp sau là
-     quầng sáng lạnh. */
   filter:
     drop-shadow(0 8px 16px rgba(0, 0, 0, .72))
     drop-shadow(0 0 26px color-mix(in srgb, var(--cyan) 28%, transparent));
@@ -884,60 +998,115 @@
   opacity: .7;
 }
 
-/* ---------- danh sách bộ phận đã lắp ---------- */
+/* ---------- danh sách bộ phận đã lắp (hangar manifest mini-images) ---------- */
 
 .cml3-manifest {
+  position: relative;
+  z-index: 2;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1px;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 5px;
   margin: 0;
-  padding: 0;
+  padding: 5px 8px;
   list-style: none;
   border-top: 1px solid var(--line-hair);
-  background: var(--line-hair);
+  background: color-mix(in srgb, var(--bg-deep) 88%, transparent);
+  backdrop-filter: blur(6px);
 }
 
 .cml3-man {
-  display: flex;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
   align-items: center;
-  gap: 7px;
-  padding: 9px 11px;
-  background: var(--bg-deep);
+  gap: 2px 5px;
+  padding: 4px 6px;
+  border: 1px solid var(--line-hair);
+  border-radius: var(--cml3-radius);
+  background: color-mix(in srgb, var(--bg-panel) 84%, transparent);
   font-size: 12px;
-  line-height: 1.35;
-  color: var(--tx-ghost);
+  line-height: 1.2;
+  color: var(--tx-dim);
   min-height: 44px;
 }
 
-.cml3-man.is-on { color: var(--tx); }
+.cml3-man.is-on {
+  color: var(--tx-bright);
+  border-color: color-mix(in srgb, var(--ok) 36%, var(--line));
+}
 
-.cml3-man-dot {
+.cml3-man.is-empty {
+  border-style: dashed;
+  border-color: var(--line);
+  opacity: .72;
+}
+
+.cml3-man-thumb {
+  position: relative;
   flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--line-strong);
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 3px;
+  border: 1px solid var(--line);
+  background: var(--bg-deep);
+  overflow: hidden;
+  color: var(--cyan);
 }
 
-.cml3-man.is-on .cml3-man-dot {
-  background: var(--ok);
-  box-shadow: 0 0 7px color-mix(in srgb, var(--ok) 70%, transparent);
+.cml3-man.is-on .cml3-man-thumb {
+  border-color: color-mix(in srgb, var(--ok) 54%, var(--line));
 }
 
-/* Dòng tên linh kiện trong dải tổng kê bốn ô dưới sân khấu.
-   nowrap + ellipsis là chủ đích cho dải gọn, nhưng sau khi nâng cỡ chữ
-   cho dễ đọc, ba trong bốn ô bị cắt quá sớm (đo được 141 ký tự tự nhiên
-   trong ô chỉ rộng 107px). Cho phép xuống tối đa hai dòng: dải vẫn gọn
-   vì chiều cao dòng nhỏ, mà tên linh kiện không bị cụt giữa từ. */
-.cml3-man-txt {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+.cml3-man-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cml3-man-fb {
+  display: none;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.cml3-man-thumb.is-empty .cml3-man-fb,
+.cml3-man-thumb.no-art .cml3-man-fb { display: grid; }
+.cml3-man-thumb.no-art .cml3-man-img { display: none; }
+.cml3-man-svg { width: 15px; height: 15px; }
+
+.cml3-man-cnt {
+  display: none;
+}
+
+.cml3-man-meta {
+  display: contents;
+}
+
+.cml3-man-slot {
+  font-size: 12px;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--tx-soft);
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  line-height: 1.35;
+}
+
+.cml3-man.is-on .cml3-man-slot { color: var(--ok); }
+
+.cml3-man-txt {
+  grid-column: 1 / -1;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.25;
+  font-weight: 500;
 }
 
 /* ============================================================
@@ -952,7 +1121,9 @@
   border: 1px solid var(--line);
   border-radius: var(--cml3-radius);
   background: linear-gradient(172deg, var(--bg-panel), var(--bg-deep));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   min-width: 0;
+  overflow: hidden;
 }
 
 .cml3-gauges-head { border-bottom: 1px solid var(--line-hair); padding-bottom: 10px; }
@@ -970,8 +1141,9 @@
 .cml3-gauges-sub {
   margin: 0;
   font-size: .75rem; /* >=12px */
-  line-height: 1.45;
+  line-height: 1.4;
   color: var(--tx-dim);
+  opacity: .85;
 }
 
 .cml3-gauge-list {
@@ -986,6 +1158,7 @@
   border-left: 3px solid var(--ok);
   border-radius: var(--st-radius);
   background: var(--bg-inset);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   transition: border-color var(--st-dur-move) var(--st-ease-out),
               background-color var(--st-dur-move) var(--st-ease-out);
 }
@@ -1015,15 +1188,18 @@
 .cml3-gauge-nasa {
   font-size: var(--st-size-cap);
   letter-spacing: .04em;
-  color: var(--tx-ghost);
+  color: var(--tx-soft);
 }
 
 .cml3-gauge-state {
   flex: 0 0 auto;
-  padding: 2px 7px;
-  border: 1px solid currentColor;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, currentColor 52%, transparent);
   border-radius: 999px;
+  background: color-mix(in srgb, var(--ok) 12%, var(--bg-void));
+  font-family: var(--st-font-mono);
   font-size: 12px;
+  font-weight: 600;
   letter-spacing: .08em;
   text-transform: uppercase;
   color: var(--ok);
@@ -1056,20 +1232,23 @@
   bottom: 0;
   left: 80%;
   width: 2px;
-  background: color-mix(in srgb, var(--tx-ghost) 90%, transparent);
+  background: color-mix(in srgb, var(--amber) 72%, transparent);
 }
 
 .cml3-gauge-note {
   margin: 7px 0 0;
   font-size: 12px;
   line-height: 1.45;
-  color: var(--tx-dim);
+  color: var(--tx-soft);
   font-variant-numeric: tabular-nums;
 }
 
 .cml3-gauge[data-status="warn"] { border-left-color: var(--warn); }
 .cml3-gauge[data-status="warn"] .cml3-gauge-fill { background: var(--warn); }
-.cml3-gauge[data-status="warn"] .cml3-gauge-state { color: var(--warn); }
+.cml3-gauge[data-status="warn"] .cml3-gauge-state {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, var(--bg-void));
+}
 .cml3-gauge[data-status="warn"] .cml3-gauge-note { color: var(--warn); }
 
 .cml3-gauge[data-status="fail"] {
@@ -1079,7 +1258,10 @@
 }
 
 .cml3-gauge[data-status="fail"] .cml3-gauge-fill { background: var(--fail); }
-.cml3-gauge[data-status="fail"] .cml3-gauge-state { color: var(--fail); }
+.cml3-gauge[data-status="fail"] .cml3-gauge-state {
+  color: var(--fail);
+  background: color-mix(in srgb, var(--fail) 16%, var(--bg-void));
+}
 .cml3-gauge[data-status="fail"] .cml3-gauge-note { color: var(--fail); }
 
 /* Thanh điện nháy vàng khi đang lắp pin mặt trời. */
@@ -1189,6 +1371,7 @@
   text-align: center;
   font-size: 12px;
   color: var(--tx-dim);
+  opacity: .85;
 }
 
 /* ---------- modal ---------- */
@@ -1424,8 +1607,12 @@
 }
 .cml3-callout.is-on .cml3-callout-line { stroke: var(--ok); opacity: .7; }
 
-/* Ẩn callout khi sân khấu quá hẹp (màn điện thoại). */
-@media (max-width: 820px) {
+/* Khi lớp phủ assembly-ui đã gắn 6 nút chỉ dẫn quanh tàu, ẩn 4 nhãn góc
+   cũ của cml3 để tránh hai lớp chữ đè lên nhau. */
+.cml3-root.has-asm-ui .cml3-callouts { display: none; }
+
+/* Ẩn callout khi sân khấu quá hẹp (màn điện thoại / tablet). */
+@media (max-width: 960px) {
   .cml3-callouts { display: none; }
 }
 
@@ -1450,58 +1637,117 @@
    MÀN VỪA VÀ HẸP
    ============================================================ */
 
-@media (max-width: 1280px) {
-  .cml3-grid { grid-template-columns: minmax(260px, 306px) minmax(0, 1fr) minmax(250px, 300px); }
-  .cml3-manifest { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1340px) {
+  .cml3-grid { grid-template-columns: minmax(276px, 312px) minmax(0, 1fr) minmax(242px, 276px); }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1240px) {
   .cml3-grid {
     grid-template-columns: minmax(0, 1fr) minmax(250px, 300px);
+    grid-template-rows: auto auto;
     grid-template-areas:
       'stage gauges'
       'parts parts';
+    min-height: 0;
+    height: auto;
   }
-  .cml3-stage { grid-area: stage; }
-  .cml3-gauges { grid-area: gauges; }
+  .cml3-stage {
+    grid-area: stage;
+    height: auto;
+    min-height: 360px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .cml3-gauges {
+    grid-area: gauges;
+    height: auto;
+    max-height: none;
+    min-width: 0;
+    overflow: hidden;
+  }
   .cml3-parts {
     grid-area: parts;
     max-height: none;
+    min-width: 0;
+    overflow: hidden;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
-  .cml3-stage-canvas { min-height: 0; }
+  .cml3-stage-canvas { min-height: 300px; }
+  .cml3-ship { width: auto; height: 280px; max-height: 300px; max-width: 200px; }
 }
 
-@media (max-width: 820px) {
+@media (max-width: 960px) {
+  .cml3-lead,
+  .cml3-eyebrow,
+  .cml3-nasa {
+    display: none;
+  }
+  .cml3-head {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 5px;
+  }
+  .cml3-title {
+    font-size: clamp(.96rem, .88rem + .45vw, 1.16rem);
+    line-height: 1.15;
+  }
+  .cml3-step {
+    padding: 3px 8px;
+    font-size: 12px;
+  }
+  .cml3-head-right { justify-content: flex-end; }
   .cml3-grid {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
     grid-template-areas:
       'stage'
-      'gauges'
-      'parts';
+      'parts'
+      'gauges';
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    flex: 0 0 auto;
+    gap: 8px;
   }
-  .cml3-parts { grid-template-columns: minmax(0, 1fr); }
-  /* Trên điện thoại khung hẹp nên tàu phải chiếm gần hết bề ngang,
-     nếu không nó chỉ là một vệt nhỏ giữa khung cao. */
-  .cml3-stage-canvas { min-height: 0; padding: 4px; }
-  .cml3-ship { width: min(100%, 380px); max-height: 100%; }
-  .cml3-head { flex-direction: column; gap: 10px; }
-  .cml3-head-right { justify-content: flex-start; }
-  .cml3-stage-head { flex-direction: column; gap: 8px; }
+  .cml3-parts {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    min-width: 0;
+    flex: 0 0 auto;
+    overflow: hidden;
+    padding-right: 0;
+    gap: 8px;
+  }
+  .cml3-stage-canvas { min-height: 200px; padding: 6px; }
+  .cml3-stage { height: auto; min-height: 0; min-width: 0; overflow: hidden; }
+  .cml3-gauges { height: auto; max-height: none; min-width: 0; overflow: hidden; }
+  .cml3-ship { width: auto; height: auto; max-width: min(100%, 220px); max-height: 240px; }
+  .cml3-stage-head { flex-direction: row; align-items: center; gap: 6px 10px; padding: 5px 10px; }
+  .cml3-manifest { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* Ẩn nút chuyển bước trùng trong cột phải khi nằm trong khung Phase 2 (.p2-foot đã có nút chính). */
+.p2-stage .cml3-actions { display: none !important; }
+
+@media (max-width: 760px) {
   .cml3-manifest { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-@media (max-width: 480px) {
-  .cml3-root { padding: 12px 12px 20px; }
-  .cml3-opt { grid-template-columns: 46px minmax(0, 1fr); gap: 10px; }
-  .cml3-opt-art { width: 46px; height: 46px; }
-  .cml3-ico { width: 32px; height: 32px; }
-  .cml3-stage-read { gap: 12px; }
-  .cml3-stage-canvas { min-height: 0; }
-  .cml3-ship { width: 100%; max-height: 100%; }
-  .cml3-manifest { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 600px) {
+  .cml3-root { padding: 8px 10px 14px; gap: 6px; }
+  .cml3-opt { grid-template-columns: 72px minmax(0, 1fr); gap: 10px; }
+  .cml3-opt-art { width: 72px; height: 72px; }
+  .cml3-ico, .cml3-ico-fallback, .cml3-ico-fallback svg { width: 34px; height: 34px; }
+  .cml3-stage-title { display: none; }
+  .cml3-stage-read { gap: 6px 10px; }
+  .cml3-stage-canvas { min-height: 176px; padding: 4px; }
+  .cml3-ship { width: auto; height: auto; max-width: min(100%, 180px); max-height: 204px; }
 }
 
 /* ============================================================
@@ -1531,4 +1777,381 @@ html.motion-off .cml3-warn-pop,
 html.motion-off .cml3-modal-panel {
   animation: none !important;
   transition-duration: 1ms !important;
+}
+
+/* ============================================================
+   FULL-BLEED HANGAR SHIPBUILDER HUD (STARFIELD / KSP STYLE)
+   Biến toàn bộ màn Bước 2 thành không gian xưởng lắp tàu mở toàn
+   khung, ngăn kéo trang bị theo tab nổi bên trái, con tàu lớn
+   giữa xưởng và kính đo thông số nổi bên phải.
+   ============================================================ */
+
+.cml3-root {
+  background-color: var(--bg-void);
+  background-image:
+    radial-gradient(65% 58% at 52% 48%, rgba(79, 184, 201, .14) 0%, transparent 72%),
+    linear-gradient(180deg,
+      rgba(5, 8, 14, .68) 0%,
+      rgba(7, 11, 18, .36) 45%,
+      rgba(5, 8, 14, .82) 100%),
+    url('./assets/p2-assembly-bay.webp');
+  background-size: auto, auto, cover;
+  background-position: center, center, center 52%;
+  background-repeat: no-repeat;
+  padding: clamp(8px, 1vw, 14px) clamp(12px, 1.6vw, 22px);
+}
+
+@media (min-width: 961px) {
+  /* Bỏ tiêu đề trang kiểu văn bản hành chính chiếm đỉnh màn */
+  .cml3-head,
+  .cml3-lead {
+    display: none;
+  }
+
+  .cml3-grid {
+    grid-template-columns: minmax(320px, 366px) minmax(0, 1fr) minmax(252px, 294px);
+    gap: clamp(10px, 1.2vw, 16px);
+  }
+}
+
+/* ---------- dải 3 cấu hình chiến thuật nhanh ---------- */
+
+.cml3-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border: 1px solid color-mix(in srgb, var(--cyan) 32%, var(--line));
+  border-radius: 4px;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  background: rgba(8, 13, 22, .88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  flex: 0 0 auto;
+}
+
+.cml3-presets-lbl {
+  font-size: 12px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  line-height: 1.1;
+}
+
+.cml3-presets-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.cml3-preset {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 84%, transparent);
+  border-radius: 3px;
+  background: rgba(13, 20, 32, .86);
+  color: var(--tx);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease, color .15s ease, box-shadow .15s ease, transform .12s ease;
+}
+
+.cml3-preset:hover {
+  border-color: color-mix(in srgb, var(--cyan) 64%, var(--line));
+  background: rgba(18, 30, 46, .94);
+  transform: translateY(-1px);
+}
+
+.cml3-preset:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.cml3-preset.is-active {
+  border-color: var(--amber);
+  background: linear-gradient(180deg, rgba(232, 163, 61, .24), rgba(24, 20, 14, .92));
+  box-shadow: 0 0 12px var(--amber-glow);
+}
+
+.cml3-preset-name {
+  font-family: var(--st-font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  line-height: 1.15;
+  color: var(--tx-bright);
+  white-space: nowrap;
+}
+
+.cml3-preset.is-active .cml3-preset-name {
+  color: var(--amber);
+}
+
+.cml3-preset-sub {
+  font-size: 12px;
+  line-height: 1.15;
+  color: var(--tx-soft);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- chip chênh lệch trực tiếp khi rê chuột / lấy tiêu điểm ---------- */
+
+.cml3-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border: 1px dashed color-mix(in srgb, var(--cyan) 44%, var(--line));
+  border-radius: var(--cml3-radius);
+  background: color-mix(in srgb, var(--bg-void) 86%, transparent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(2px);
+  transition: opacity var(--st-dur-fast) var(--st-ease-out),
+              transform var(--st-dur-fast) var(--st-ease-out),
+              border-color var(--st-dur-fast) var(--st-ease-out);
+}
+
+.cml3-delta[hidden] {
+  display: none;
+}
+
+.cml3-opt:hover .cml3-delta,
+.cml3-opt:focus-visible .cml3-delta {
+  opacity: 1;
+  transform: none;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--cyan) 66%, var(--line));
+}
+
+@media (hover: none) {
+  .cml3-delta {
+    opacity: .92;
+    transform: none;
+  }
+}
+
+.cml3-delta-bit[data-tone="save"] { color: var(--ok); }
+.cml3-delta-bit[data-tone="up"] { color: var(--amber); }
+.cml3-delta-bit[data-tone="flat"] { color: var(--tx-dim); }
+.cml3-delta-sep { color: var(--tx-dim); }
+
+.cml3-stage-delta {
+  flex: 1 1 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line-hair);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--tx-soft);
+}
+
+.cml3-stage-delta[hidden] {
+  display: none;
+}
+
+.cml3-stage-delta-k {
+  color: var(--cyan);
+}
+
+/* ---------- thanh 7 tab khe trang bị ---------- */
+
+.cml3-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--cyan) 32%, var(--line));
+  border-radius: 4px;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  background: rgba(8, 13, 22, .88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  flex: 0 0 auto;
+}
+
+.cml3-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 52px;
+  padding: 5px 4px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 3px;
+  background: rgba(13, 20, 32, .82);
+  color: var(--tx-soft);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease, color .15s ease, box-shadow .15s ease;
+}
+
+.cml3-tab:hover {
+  border-color: color-mix(in srgb, var(--cyan) 60%, var(--line));
+  color: var(--tx-bright);
+  background: rgba(18, 30, 46, .92);
+}
+
+.cml3-tab.is-active {
+  border-color: var(--amber);
+  background: linear-gradient(180deg, rgba(232, 163, 61, .24), rgba(24, 20, 14, .92));
+  color: var(--amber);
+  box-shadow: 0 0 12px var(--amber-glow);
+}
+
+.cml3-tab-ico {
+  width: 24px;
+  height: 24px;
+  border-radius: 3px;
+  overflow: hidden;
+  display: block;
+}
+
+.cml3-tab-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cml3-tab-lbl {
+  font-family: var(--st-font-display);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  line-height: 1.1;
+  text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cml3-tab-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tx-ghost);
+}
+
+.cml3-tab.is-fitted .cml3-tab-dot {
+  background: var(--ok);
+  box-shadow: 0 0 6px var(--ok);
+}
+
+/* Chỉ hiện nhóm đang chọn trên tab, giữ 6 nhóm kia trong DOM cho state/test */
+.cml3-group {
+  display: none;
+  border-color: color-mix(in srgb, var(--cyan) 30%, var(--line));
+  background: rgba(9, 14, 23, .86);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+}
+
+.cml3-group.is-active-tab {
+  display: block;
+}
+
+.cml3-opt {
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+  background: rgba(12, 18, 28, .86);
+}
+
+/* ---------- sân khấu mở hoàn toàn vào xưởng tàu ---------- */
+
+.cml3-stage {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.cml3-stage::before {
+  display: none;
+}
+
+.cml3-stage::after {
+  inset: 4px;
+  opacity: .52;
+}
+
+.cml3-stage-head {
+  align-self: center;
+  width: min(100%, 640px);
+  margin-top: 2px;
+  padding: 6px 14px;
+  border: 1px solid color-mix(in srgb, var(--cyan) 32%, var(--line));
+  border-radius: 4px;
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%, 0 10px);
+  background: rgba(7, 11, 18, .78);
+  backdrop-filter: blur(8px);
+}
+
+.cml3-stage-sub {
+  display: none;
+}
+
+.cml3-stage-canvas {
+  background: transparent;
+}
+
+.cml3-ship {
+  filter: drop-shadow(0 16px 34px rgba(0, 0, 0, .78)) drop-shadow(0 0 22px rgba(79, 184, 201, .16));
+}
+
+.cml3-manifest {
+  cursor: pointer;
+  background: rgba(7, 11, 18, .82);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid color-mix(in srgb, var(--cyan) 28%, var(--line));
+}
+
+.cml3-man {
+  cursor: pointer;
+  transition: border-color .15s ease, transform .15s ease;
+}
+
+.cml3-man:hover {
+  border-color: var(--amber);
+  transform: translateY(-1px);
+}
+
+/* ---------- kính thông số nổi bên phải (bỏ bảng 4 thanh trùng) ---------- */
+
+.cml3-gauges {
+  align-self: start;
+  border: 1px solid color-mix(in srgb, var(--cyan) 32%, var(--line));
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px);
+  background: rgba(8, 13, 22, .84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+@media (min-width: 980px) {
+  .cml3-root.has-asm-ui .cml3-gauges-head,
+  .cml3-root.has-asm-ui .cml3-gauge-list {
+    display: none;
+  }
 }

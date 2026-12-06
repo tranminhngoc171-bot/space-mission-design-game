@@ -130,6 +130,24 @@
     } else {
       fixAssets();
     }
+
+    /* PWA manifest, icon & service worker: dùng base để chạy đúng cả ở / và /nasa */
+    try {
+      var ml = document.createElement('link');
+      ml.rel = 'manifest';
+      ml.href = base + 'manifest.webmanifest';
+      document.head.appendChild(ml);
+
+      var al = document.createElement('link');
+      al.rel = 'apple-touch-icon';
+      al.href = base + 'assets/icons/icon-192.png';
+      document.head.appendChild(al);
+
+      var pwa = document.createElement('script');
+      pwa.type = 'module';
+      pwa.src = base + 'pwa.js';
+      document.head.appendChild(pwa);
+    } catch (e3) { /* bỏ qua nếu không chèn được */ }
   })();
 </script>
 <style>
@@ -755,8 +773,14 @@
   const { playIntro }       = await import(BASE + 'intro-video.js');
   const { applyToDom, onLangChange, t, getLang } = await import(BASE + 'i18n.js');
   const { loadSettings }    = await import(BASE + 'settings.js');
-  const { initAudio, bindClickSounds, playClick } = await import(BASE + 'audio.js');
+  const { initAudio, bindClickSounds, playClick, setMusicTrack } = await import(BASE + 'audio.js');
   const { openSettings }    = await import(BASE + 'settings-ui.js');
+  import(BASE + 'keyboard.js').catch((err) => console.warn('[boot] keyboard', err));
+  import(BASE + 'ui-sfx.js').catch((err) => console.warn('[boot] ui-sfx', err));
+  import(BASE + 'juice.js').catch((err) => console.warn('[boot] juice', err));
+  import(BASE + 'daily-challenge.js').catch((err) => console.warn('[boot] daily', err));
+  import(BASE + 'atmosphere.js').catch((err) => console.warn('[boot] atmosphere', err));
+  import(BASE + 'scene-preload.js').catch((err) => console.warn('[boot] scene-preload', err));
 
   /* Nút Báo lỗi ở menu chính. Nạp mềm để thiếu file cũng không làm
      chết nút Bắt đầu; nạp xong thì điền sẵn địa chỉ mailto kèm thông
@@ -908,6 +932,7 @@
   function enterBase(playerName) {
     if (baseStarted) return;
     baseStarted = true;
+    setMusicTrack('mars');
 
     /* Chặn màn trong lúc dựng căn cứ: ảnh nền và sprite cần vài trăm ms,
        không chặn thì lộ khung trống. */
@@ -923,6 +948,7 @@
         baseStarted = false;
         boot.style.display = '';
         delete btn.dataset.started;
+        setMusicTrack('theme');
       },
       /* Sau khi gửi được tín hiệu cầu cứu và lo xong căn cứ, người chơi
          bước sang nửa còn lại của game: thiết kế tàu cứu hộ từ Trái Đất
@@ -944,6 +970,7 @@
      (thiếu file, lỗi import) thì rơi về xưởng thiết kế cũ thay vì để
      người chơi nhìn khung trống. Không bao giờ mất cả hai. */
   function openRescueDesigner(playerName) {
+    setMusicTrack('tension');
     gate(() => openPhase2OrFallback(playerName));
     return { destroy: () => { const h = document.querySelector('.p2-host, .rescue-host'); if (h) h.remove(); } };
   }
@@ -1134,6 +1161,7 @@
      Nếu cả hai module đều không nạp được thì vẫn dựng bảng tổng kết
      đơn giản bằng DOM trần: không bao giờ để màn hình trắng. */
   function openFlight(playerName, design) {
+    setMusicTrack('tension');
     const host = document.createElement('div');
     host.className = 'flight-host';
     document.body.appendChild(host);
@@ -1495,6 +1523,7 @@
       }
 
       if (success) {
+        setMusicTrack('theme');
         try {
           const mod = await import(BASE + 'true-ending.js');
           if (mod && typeof mod.openTrueEnding === 'function') {
@@ -1984,26 +2013,42 @@
           </label>
           <button class="go" type="button" disabled>${t('name.sign')}</button>
         </div>
-      </div>`;
+      </div>
+      <button class="story-skip" type="button" aria-label="${t('story.skipAria')}">${t('story.skip')}</button>`;
     document.body.appendChild(wrap);
 
     const inp = wrap.querySelector('.inp');
     const go = wrap.querySelector('.go');
+    const skipBtn = wrap.querySelector('.story-skip');
+
+    function finishWith(name) {
+      document.removeEventListener('keydown', onEsc);
+      try { localStorage.setItem(NAME_KEY, name); } catch (e) { /* chặn ghi thì vẫn chơi tiếp */ }
+      wrap.remove();
+      onReady(name);
+    }
 
     function commit() {
       const v = inp.value.trim();
       if (!v) return;
-      try { localStorage.setItem(NAME_KEY, v); } catch (e) { /* chặn ghi thì vẫn chơi tiếp */ }
-      wrap.remove();
-      onReady(v);
+      finishWith(v);
+    }
+
+    function onEsc(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        finishWith(inp.value.trim() || 'Reid');
+      }
     }
 
     inp.addEventListener('input', () => { go.disabled = inp.value.trim().length === 0; });
     inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } });
     go.addEventListener('click', commit);
+    if (skipBtn) skipBtn.addEventListener('click', () => finishWith(inp.value.trim() || 'Reid'));
+    document.addEventListener('keydown', onEsc);
     setTimeout(() => { try { inp.focus(); } catch (e) { /* màn cảm ứng không cần focus */ } }, 30);
 
-    return { destroy: () => wrap.remove() };
+    return { destroy: () => { document.removeEventListener('keydown', onEsc); wrap.remove(); } };
   }
 
   /* Chạy màn mở đầu. Ưu tiên prologue; hỏng thì quay về story cũ. */

@@ -69,6 +69,64 @@ const MASS_MARGIN_GREEN = 35;
 const POWER_MARGIN_GREEN = 35;
 const DELTA_V_MARGIN_GREEN = 5;
 const LIFE_MARGIN_GREEN = 10;
+const BUDGET_MARGIN_GREEN = 4;
+
+/** Tran ngan sach su menh gom ca ten lua day, trieu USD.
+ *  Total mission budget ceiling including launcher cost, million USD. */
+const BASE_BUDGET_MUSD = 3120;
+
+/** Gioi han tre lien lac khi gap suy hao DSN trong thu thach ngay.
+ *  Stricter one way delay limit during the Daily Challenge DSN blackout. */
+const DSN_BLACKOUT_LIMIT_MINUTES = 20;
+
+/** Khoa luu hat giong thu thach ngay cua daily-challenge.js.
+ *  LocalStorage key written by daily-challenge.js when starting a daily run. */
+const DAILY_SEED_KEY = 'smdg.dailySeed';
+
+/** Danh sach rang buoc hang ngay, giu dung thu tu cua src/daily-challenge.js
+ *  de ham chon tat dinh cho ra dung cung mot modifier theo ngay. */
+const DAILY_MODIFIERS = [
+  {
+    id: 'dust_storm',
+    tag: 'τ > 4.0 · MEDA',
+    titleVi: 'Bão bụi toàn cầu',
+    titleEn: 'Global Dust Storm',
+    descVi: 'Pin mặt trời chỉ đạt 60% công suất thực ở Sao Hỏa.',
+    descEn: 'Solar power output is multiplied by 0.6 at Mars.',
+  },
+  {
+    id: 'tight_budget',
+    tag: 'CAPEX · LIMIT',
+    titleVi: 'Trần ngân sách siết chặt',
+    titleEn: 'Tight Budget Window',
+    descVi: 'Trần ngân sách giảm 20%.',
+    descEn: 'Mission budget ceiling reduced by 20%.',
+  },
+  {
+    id: 'solar_flare',
+    tag: 'SPE · RADIATION',
+    titleVi: 'Cảnh báo bão mặt trời',
+    titleEn: 'Solar Flare Alert',
+    descVi: 'Bắt buộc phải lắp lá chắn bức xạ cho phi hành đoàn.',
+    descEn: 'Crew radiation shielding is mandatory.',
+  },
+  {
+    id: 'fast_transfer',
+    tag: 'Δv +6% · TCM',
+    titleVi: 'Quỹ đạo chuyển tiếp gấp',
+    titleEn: 'High-Speed Transfer',
+    descVi: 'Delta-v yêu cầu tăng thêm 6%.',
+    descEn: 'Required delta-v increases by 6%.',
+  },
+  {
+    id: 'dsn_blackout',
+    tag: 'X-BAND · DSN',
+    titleVi: 'Suy hao tín hiệu DSN',
+    titleEn: 'Deep Space Blackout',
+    descVi: 'Giới hạn liên lạc chặt hơn (20 phút, suy hao -2 dB).',
+    descEn: 'Stricter comms requirement (20 min limit, -2 dB loss).',
+  },
+];
 
 /** Nhịp mô phỏng chuyến bay, tính bằng mili giây. Trong trình duyệt
  *  chỉ nên kéo khoảng mười mấy giây, không ai chờ 259 ngày.
@@ -290,18 +348,67 @@ function maxLauncherCapacityKg() {
    4. TRẠNG THÁI MẶC ĐỊNH / DEFAULT STATE
    ============================================================ */
 
+function createDailyRng(seed) {
+  let state = (seed ^ 0x9e3779b9) >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(state ^ (state >>> 15), 1 | state);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function todaySeedNumber(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return Number(`${y}${m}${d}`);
+}
+
+function pickDailyModifierForSeed(seed) {
+  const rng = createDailyRng(seed);
+  /* Gọi rng() một nhịp đầu cho khoảng cách, khớp với computeDailyBriefing
+     trong src/daily-challenge.js trước khi rút chỉ số modifier. */
+  void rng();
+  const modIndex = Math.floor(rng() * DAILY_MODIFIERS.length);
+  const mod = DAILY_MODIFIERS[modIndex];
+  if (!mod) return null;
+  return {
+    id: mod.id,
+    seed,
+    tag: mod.tag,
+    titleVi: mod.titleVi,
+    titleEn: mod.titleEn,
+    descVi: mod.descVi,
+    descEn: mod.descEn,
+  };
+}
+
+function resolveDailyModifier(date = new Date()) {
+  try {
+    if (typeof localStorage === 'undefined' || !localStorage) return null;
+    const raw = localStorage.getItem(DAILY_SEED_KEY);
+    if (!raw) return null;
+    const todaySeed = todaySeedNumber(date);
+    if (String(raw).trim() !== String(todaySeed)) return null;
+    return pickDailyModifierForSeed(todaySeed);
+  } catch {
+    return null;
+  }
+}
+
 function defaultSelection() {
   return {
-    objective: 'mav_kit',
-    launcher: (launcherOf('sls_block1') && 'sls_block1') || (data().index.launcherIds[0] || 'sls_block1'),
+    objective: null,
+    launcher: (launcherOf('falcon_heavy') && 'falcon_heavy') || (data().index.launcherIds[0] || 'falcon_heavy'),
     power: preferOrFirst('power_solar_rosa', 'power'),
     comms: preferOrFirst('comms_high_gain', 'communications'),
-    edl: preferOrFirst('sensor_edl_suite', 'science_and_edl'),
-    propulsion: pickBest('propulsion'),
-    propellant: pickBest('propellant'),
-    life_support: pickBest('life_support'),
-    shielding: pickBest('shielding'),
-    supplies: pickBest('supplies'),
+    edl: null,
+    propulsion: preferOrFirst('prop_chemical_320', 'propulsion'),
+    propellant: firstOfCategory('propellant'),
+    life_support: preferOrFirst('life_moxie_filter', 'life_support'),
+    shielding: null,
+    supplies: firstOfCategory('supplies'),
     trajectory: 'hohmann',
   };
 }
@@ -392,9 +499,16 @@ function failMission(reason, extra) {
   clearAllTimers();
 
   const design = computeDesign(state);
+  const costRounded = round(design.costMusd, 0);
+  const budgetRounded = round(design.budgetMusd, 0);
+  const budgetRemainingMusd = round(budgetRounded - costRounded, 0);
+  const budgetRemainingPct = budgetRounded > 0 ? round((budgetRemainingMusd / budgetRounded) * 100, 1) : 0;
   const totals = {
     massKg: round(design.wetMassKg, 0),
-    costMusd: round(design.costMusd, 0),
+    costMusd: costRounded,
+    budgetMusd: budgetRounded,
+    budgetRemainingMusd,
+    budgetRemainingPct,
     deltaVAvailableMs: round(design.deltaVAvailableMs, 0),
     deltaVNeededMs: design.deltaVNeededMs,
     daysToArrival: round(design.daysToArrival, 1),
@@ -436,12 +550,14 @@ function redCheckIds(design, state) {
  *  Estimated link margin in dB, used only against the 3 dB floor. */
 function estimateCommsMarginDb(design) {
   let db = 12;
+  const limit = design.commsLimitMinutes || COMMS_LIMIT_MINUTES;
   const delay = design.delayMinutes;
-  if (delay > COMMS_LIMIT_MINUTES) {
-    db -= (delay / COMMS_LIMIT_MINUTES) * 8;
-  } else if (delay > COMMS_LIMIT_MINUTES * 0.8) {
+  if (delay > limit) {
+    db -= (delay / limit) * 8;
+  } else if (delay > limit * 0.8) {
     db -= 4;
   }
+  if (design.dailyModifierId === 'dsn_blackout') db -= 2;
   if (!design.bandwidthKbps) return 0;
   if (design.bandwidthKbps < COMMS_MIN_KBPS) db -= 6;
   else if (design.bandwidthKbps < COMMS_COMFORT_KBPS) db -= 2;
@@ -528,15 +644,17 @@ function buildModuleIds(sel, counts) {
 }
 
 /** Công suất phát thực tế ở Sao Hỏa. Tấm pin mặt trời bị suy giảm
- *  theo quỹ đạo, pin hạt nhân thì không.
+ *  theo quỹ đạo (và x0.6 khi bão bụi), pin hạt nhân thì không.
  *  Real generation at Mars: solar arrays degrade, nuclear does not. */
-function effectiveGenerationW(summary, ids) {
+function effectiveGenerationW(summary, ids, dailyModifierId) {
   let gen = 0;
   for (const id of ids) {
     const m = getModule(id);
     if (!m || !(m.power_w > 0)) continue;
     const isSolar = /solar|rosa/i.test(m.id) || typeof m.solar_area_m2 === 'number';
-    gen += m.power_w * (isSolar ? MARS_SOLAR_FACTOR : 1);
+    let factor = isSolar ? MARS_SOLAR_FACTOR : 1;
+    if (isSolar && dailyModifierId === 'dust_storm') factor *= 0.6;
+    gen += m.power_w * factor;
   }
   /* Nếu dữ liệu có nguồn phát mà vòng trên không bắt được, dùng tổng
      thô của summarizeModules để không bỏ mất nguồn nào. */
@@ -556,6 +674,8 @@ function computeDesign(state) {
   const sel = state.selection;
   const counts = state.counts || defaultCounts();
   const objective = OBJECTIVES[sel.objective] || OBJECTIVES.mav_kit;
+  const dailyModifier = resolveDailyModifier();
+  const dailyModifierId = dailyModifier ? dailyModifier.id : null;
 
   const ids = buildModuleIds(sel, counts);
   const summary = summarizeModules(ids);
@@ -566,34 +686,31 @@ function computeDesign(state) {
 
   const launcher = launcherOf(sel.launcher);
   const capacityKg = launcher ? launcher.capacity_leo_kg : maxLauncherCapacityKg();
+  const launcherCostMusd = launcher ? (launcher.cost_musd || 0) : 0;
 
   const payloadKg = objective.payloadKg || 0;
   const wetMassKg = summary.wetMass_kg + payloadKg;
-  const costMusd = summary.cost_musd + (objective.payloadCostMusd || 0);
+  const costMusd = summary.cost_musd + (objective.payloadCostMusd || 0) + launcherCostMusd;
+
+  const budgetMusd = Math.round(BASE_BUDGET_MUSD * (dailyModifierId === 'tight_budget' ? 0.8 : 1));
+  const deltaVNeededMs = Math.round(REQUIRED_DELTA_V_MS * (dailyModifierId === 'fast_transfer' ? 1.06 : 1));
+  const commsLimitMinutes = dailyModifierId === 'dsn_blackout' ? DSN_BLACKOUT_LIMIT_MINUTES : COMMS_LIMIT_MINUTES;
 
   const powerDrawW = summary.power_draw_w;
-  const powerGenW = effectiveGenerationW(summary, ids);
+  const powerGenW = effectiveGenerationW(summary, ids, dailyModifierId);
 
-  /* Số sol tới nơi là hằng số của mục tiêu, nên đổi mục tiêu là đổi
-     thẳng thanh thời gian. daysToArrival đổi ra ngày Trái Đất.
-     Arrival sols come from the objective, so switching objectives moves
-     the time gauge at once. daysToArrival is the Earth day figure. */
-  /* Đường bay đã chọn chỉnh lại thời gian bay của chính mục tiêu, theo
-     tỉ lệ so với hồ sơ Hohmann 258,9 ngày. Giữ nguyên khác biệt thời
-     gian giữa hai mục tiêu, chỉ co giãn theo hồ sơ quỹ đạo.
-     The chosen trajectory scales the objective's own transit time
-     against the 258.9 day Hohmann baseline, so the difference between
-     the two objectives survives while the profile still matters. */
   const hohmannDays = TRAJECTORY_DAYS.hohmann;
   const trajDays = TRAJECTORY_DAYS[sel.trajectory] || hohmannDays;
   const solsToArrival = Math.round(objective.solsToArrival * (trajDays / hohmannDays) * 10) / 10;
   const daysToArrival = solToEarthDays(solsToArrival);
-  const lifeSupportDays = (summary.supplies_days || 0) + (objective.extraSuppliesDays || 0);
 
-  /* Trễ tín hiệu ở chính điểm đến, chia thêm cho chất lượng sóng mà
-     Giai đoạn 1 đo được. Sóng yếu thì thời gian chờ thực tế dài hơn.
-     Delay at the arrival point, scaled by the signal quality reported
-     by phase 1: a weaker link makes the usable delay longer. */
+  /* He tai che ECLSS keo dai luong nuoc tieu hao (~25% tong ngay song).
+     ECLSS recycler stretches combined consumables endurance by 25%. */
+  const hasEclss = ids.includes('life_eclss_recycler');
+  const baseSuppliesDays = summary.supplies_days || 0;
+  const stretchedSuppliesDays = hasEclss && baseSuppliesDays > 0 ? Math.round(baseSuppliesDays * 1.25) : baseSuppliesDays;
+  const lifeSupportDays = stretchedSuppliesDays + (objective.extraSuppliesDays || 0);
+
   const distanceKm = marsDistanceForSol(solsToArrival);
   const rawDelayMinutes = signalDelayMinutes(distanceKm);
   const linkFactor = clamp(state.signalStrength || 0.8, 0.35, 1);
@@ -607,15 +724,20 @@ function computeDesign(state) {
     ids,
     summary,
     objective,
+    dailyModifier,
+    dailyModifierId,
     ispS,
     deltaVAvailableMs,
-    deltaVNeededMs: REQUIRED_DELTA_V_MS,
+    deltaVNeededMs,
+    commsLimitMinutes,
     launcher,
     launcherName: launcher ? launcher.name_en : 'chưa chọn',
+    launcherCostMusd,
     capacityKg,
     payloadKg,
     wetMassKg,
     costMusd,
+    budgetMusd,
     powerDrawW,
     powerGenW,
     solsToArrival,
@@ -641,6 +763,14 @@ function gaugeStatus(pct) {
   return 'ok';
 }
 
+function budgetGaugeStatus(costMusd, budgetMusd) {
+  if (!(budgetMusd > 0)) return 'fail';
+  const sparePct = ((budgetMusd - costMusd) / budgetMusd) * 100;
+  if (sparePct < 0) return 'fail';
+  if (sparePct < BUDGET_MARGIN_GREEN) return 'warn';
+  return 'ok';
+}
+
 function makeGauge(value, limit, digits, labelKey, unit) {
   const safeLimit = Number.isFinite(limit) && limit > 0 ? limit : 0;
   const pct = safeLimit > 0 ? (value / safeLimit) * 100 : value > 0 ? 999 : 0;
@@ -655,11 +785,21 @@ function makeGauge(value, limit, digits, labelKey, unit) {
 }
 
 function buildGauges(design, state) {
+  const commsLimit = design.commsLimitMinutes || COMMS_LIMIT_MINUTES;
+  const budgetPct = design.budgetMusd > 0 ? round(clamp((design.costMusd / design.budgetMusd) * 100, 0, 999), 1) : 0;
   return {
     time: makeGauge(design.solsToArrival, state.solsRemaining, 1, 'p2.gauge.time', 'sol'),
     mass: makeGauge(design.wetMassKg, design.capacityKg, 0, 'p2.gauge.mass', 'kg'),
     power: makeGauge(design.powerDrawW, design.powerGenW, 0, 'p2.gauge.power', 'W'),
-    comms: makeGauge(design.delayMinutes, COMMS_LIMIT_MINUTES, 1, 'p2.gauge.comms', 'min'),
+    comms: makeGauge(design.delayMinutes, commsLimit, 1, 'p2.gauge.comms', 'min'),
+    budget: {
+      value: round(design.costMusd, 0),
+      limit: round(design.budgetMusd, 0),
+      pct: budgetPct,
+      status: budgetGaugeStatus(design.costMusd, design.budgetMusd),
+      labelKey: 'p2.gauge.budget',
+      unit: 'M USD',
+    },
   };
 }
 
@@ -753,11 +893,13 @@ function buildChecks(design, state) {
     const deficit = draw - gen;
     const status = spare < 0 ? 'red' : spare < POWER_MARGIN_GREEN ? 'yellow' : 'green';
 
+    const stormNoteVi = design.dailyModifierId === 'dust_storm' ? ' (Đã nhân 0,6 vì bão bụi toàn cầu).' : '';
+    const stormNoteEn = design.dailyModifierId === 'dust_storm' ? ' (Scaled x0.6 by Global Dust Storm).' : '';
     const vi =
       spare >= 0
         ? 'Hệ thống phát ' +
           numVi(gen) +
-          ' W sau khi tính ánh sáng yếu ở Sao Hỏa, tiêu thụ ' +
+          ' W sau khi tính ánh sáng yếu ở Sao Hỏa' + stormNoteVi + ', tiêu thụ ' +
           numVi(draw) +
           ' W, còn dư ' +
           numVi(spare, 0) +
@@ -771,12 +913,12 @@ function buildChecks(design, state) {
           numVi(draw) +
           ' W mà chỉ phát được ' +
           numVi(gen) +
-          ' W. Lắp thêm nguồn điện hoặc cắt bớt thiết bị tiêu thụ.';
+          ' W' + stormNoteVi + '. Lắp thêm nguồn điện hoặc cắt bớt thiết bị tiêu thụ.';
     const en =
       spare >= 0
         ? 'Generation gives ' +
           numEn(gen) +
-          ' W after the weaker sunlight at Mars, the ship draws ' +
+          ' W after the weaker sunlight at Mars' + stormNoteEn + ', the ship draws ' +
           numEn(draw) +
           ' W, so ' +
           numEn(spare, 0) +
@@ -790,7 +932,7 @@ function buildChecks(design, state) {
           numEn(draw) +
           ' W but generates only ' +
           numEn(gen) +
-          ' W. Add a power source or drop some loads.';
+          ' W' + stormNoteEn + '. Add a power source or drop some loads.';
 
     checks.push({
       id: 'power_margin',
@@ -808,13 +950,17 @@ function buildChecks(design, state) {
   /* ---------- 3. liên lạc / comms link ---------- */
   {
     const delay = design.delayMinutes;
+    const limit = design.commsLimitMinutes || COMMS_LIMIT_MINUTES;
     const bw = design.bandwidthKbps;
     const dish = design.dishDiameterM;
+    const marginDb = estimateCommsMarginDb(design);
     let status = 'green';
-    if (!bw || delay > COMMS_LIMIT_MINUTES || bw < COMMS_MIN_KBPS) status = 'red';
-    else if (delay > COMMS_LIMIT_MINUTES * 0.8 || bw < COMMS_COMFORT_KBPS) status = 'yellow';
+    if (!bw || delay > limit || bw < COMMS_MIN_KBPS || marginDb < COMMS_MARGIN_MIN_DB) status = 'red';
+    else if (delay > limit * 0.8 || bw < COMMS_COMFORT_KBPS) status = 'yellow';
 
     const hasDish = bw > 0 && dish > 0;
+    const blackoutVi = design.dailyModifierId === 'dsn_blackout' ? ' (Thử thách ngày siết ngưỡng xuống ' + numVi(limit) + ' phút).' : '';
+    const blackoutEn = design.dailyModifierId === 'dsn_blackout' ? ' (Daily challenge tightens limit to ' + numEn(limit) + ' min).' : '';
     const vi = hasDish
       ? 'Sóng một chiều từ điểm đến mất ' +
         numVi(delay, 1) +
@@ -822,14 +968,16 @@ function buildChecks(design, state) {
         numVi(dish, 1) +
         ' m chở ' +
         numVi(bw) +
-        ' kbps nên dữ liệu y tế vẫn về kịp. ' +
+        ' kbps (biên ' +
+        numVi(marginDb, 1) +
+        ' dB). ' +
         (status === 'red'
-          ? 'Nhưng trễ đã quá ngưỡng ' +
-            numVi(COMMS_LIMIT_MINUTES) +
-            ' phút của trò chơi, lệnh gửi đi sẽ tới sau khi tàu đã đổi tình huống.'
+          ? 'Đã quá ngưỡng ' +
+            numVi(limit) +
+            ' phút hoặc biên dưới 3 dB, lệnh gửi đi không tới kịp.' + blackoutVi
           : status === 'yellow'
-            ? 'Chỉ còn ít dư địa trước ngưỡng ' + numVi(COMMS_LIMIT_MINUTES) + ' phút.'
-            : 'Ngưỡng an toàn của trò chơi là ' + numVi(COMMS_LIMIT_MINUTES) + ' phút.')
+            ? 'Chỉ còn ít dư địa trước ngưỡng ' + numVi(limit) + ' phút.' + blackoutVi
+            : 'Ngưỡng an toàn hiện tại là ' + numVi(limit) + ' phút.' + blackoutVi)
       : 'Tàu không có ăng-ten, không gửi được dữ liệu y tế và không nhận được lệnh từ Trái Đất.';
     const en = hasDish
       ? 'The one way signal from the arrival point takes ' +
@@ -838,14 +986,16 @@ function buildChecks(design, state) {
         numEn(dish, 1) +
         ' m dish carrying ' +
         numEn(bw) +
-        ' kbps still returns medical data in time. ' +
+        ' kbps yields ' +
+        numEn(marginDb, 1) +
+        ' dB margin. ' +
         (status === 'red'
-          ? 'But the delay is past the game limit of ' +
-            numEn(COMMS_LIMIT_MINUTES) +
-            ' minutes, so a command lands after the ship has already moved on.'
+          ? 'Past the ' +
+            numEn(limit) +
+            ' minute limit or under 3 dB, so commands miss the ship.' + blackoutEn
           : status === 'yellow'
-            ? 'There is little room left before the ' + numEn(COMMS_LIMIT_MINUTES) + ' minute limit.'
-            : 'The game safety line is ' + numEn(COMMS_LIMIT_MINUTES) + ' minutes.')
+            ? 'Little room left before the ' + numEn(limit) + ' minute limit.' + blackoutEn
+            : 'The active safety line is ' + numEn(limit) + ' minutes.' + blackoutEn)
       : 'The ship has no antenna, so no medical telemetry goes home and no command comes in.';
 
     checks.push({
@@ -868,8 +1018,10 @@ function buildChecks(design, state) {
     const status = spare < 0 ? 'red' : spare < DELTA_V_MARGIN_GREEN ? 'yellow' : 'green';
     const short = need - avail;
 
+    const fastNoteVi = design.dailyModifierId === 'fast_transfer' ? ' (Đã cộng +6% theo thử thách chuyển tiếp gấp).' : '';
+    const fastNoteEn = design.dailyModifierId === 'fast_transfer' ? ' (+6% added by High-Speed Transfer challenge).' : '';
     const vi =
-      spare >= 0
+      (spare >= 0
         ? 'Nhiên liệu mang theo đốt được ' +
           numVi(avail) +
           ' m/s ở Isp ' +
@@ -888,9 +1040,9 @@ function buildChecks(design, state) {
           numVi(short) +
           ' m/s so với ' +
           numVi(need) +
-          ' m/s cần cho cả hành trình. Lắp thêm bình nhiên liệu hoặc đổi sang động cơ Isp cao hơn.';
+          ' m/s cần cho cả hành trình. Lắp thêm bình nhiên liệu hoặc đổi sang động cơ Isp cao hơn.') + fastNoteVi;
     const en =
-      spare >= 0
+      (spare >= 0
         ? 'The propellant on board delivers ' +
           numEn(avail) +
           ' m/s at Isp ' +
@@ -909,7 +1061,7 @@ function buildChecks(design, state) {
           numEn(short) +
           ' m/s short of the ' +
           numEn(need) +
-          ' m/s the trip needs. Add a propellant tank or move to a higher Isp engine.';
+          ' m/s the trip needs. Add a propellant tank or move to a higher Isp engine.') + fastNoteEn;
 
     checks.push({
       id: 'delta_v',
@@ -1090,6 +1242,108 @@ function buildChecks(design, state) {
     });
   }
 
+  /* ---------- 10. ngân sách / budget cap ---------- */
+  {
+    const cost = round(design.costMusd, 0);
+    const cap = round(design.budgetMusd, 0);
+    const rem = round(cap - cost, 0);
+    const spare = cap > 0 ? (rem / cap) * 100 : -100;
+    const status = budgetGaugeStatus(cost, cap) === 'fail' ? 'red' : budgetGaugeStatus(cost, cap) === 'warn' ? 'yellow' : 'green';
+    const tightVi = design.dailyModifierId === 'tight_budget' ? ' (Đã siết -20% theo thử thách ngày).' : '';
+    const tightEn = design.dailyModifierId === 'tight_budget' ? ' (Reduced -20% by Daily Challenge).' : '';
+    const vi =
+      rem >= 0
+        ? 'Tổng chi phí ' +
+          numVi(cost) +
+          ' triệu USD (gồm tên lửa đẩy ' +
+          numVi(design.launcherCostMusd) +
+          ' triệu USD) nằm trong trần ' +
+          numVi(cap) +
+          ' triệu USD, còn dư ' +
+          numVi(rem) +
+          ' triệu USD (' +
+          numVi(spare, 1) +
+          '%).' +
+          tightVi +
+          (status === 'yellow' ? ' Dự phòng sát ngưỡng, cân nhắc cắt bớt module đắt tiền.' : '')
+        : 'Chi phí ' +
+          numVi(cost) +
+          ' triệu USD vượt trần ' +
+          numVi(cap) +
+          ' triệu USD mất ' +
+          numVi(-rem) +
+          ' triệu USD' +
+          tightVi +
+          '. Đổi sang động cơ/hệ sinh hoạt rẻ hơn hoặc bỏ bớt mô-đun tùy chọn.';
+    const en =
+      rem >= 0
+        ? 'Total cost ' +
+          numEn(cost) +
+          ' M USD (including ' +
+          numEn(design.launcherCostMusd) +
+          ' M USD launcher) sits within the ' +
+          numEn(cap) +
+          ' M USD cap, leaving ' +
+          numEn(rem) +
+          ' M USD (' +
+          numEn(spare, 1) +
+          '%).' +
+          tightEn +
+          (status === 'yellow' ? ' Reserve is thin, consider trimming expensive modules.' : '')
+        : 'Cost of ' +
+          numEn(cost) +
+          ' M USD exceeds the ' +
+          numEn(cap) +
+          ' M USD cap by ' +
+          numEn(-rem) +
+          ' M USD' +
+          tightEn +
+          '. Downgrade costly hardware or drop optional modules.';
+
+    checks.push({
+      id: 'budget',
+      labelKey: 'p2.check.budget',
+      hintKey: 'p2.check.budget.hint',
+      labelVi: 'Chi phí có nằm trong ngân sách không',
+      labelEn: 'Is the mission within budget',
+      labelNasa: 'Mission Cost Cap',
+      status,
+      sparePercent: round(spare, 1),
+      detailVi: vi,
+      detailEn: en,
+    });
+  }
+
+  /* ---------- 11. lá chắn bức xạ / radiation shielding ---------- */
+  {
+    const sh = getModule(state.selection.shielding);
+    const hasShield = !!(sh && sh.category === 'shielding');
+    const mandatory = design.dailyModifierId === 'solar_flare';
+    const status = hasShield ? 'green' : mandatory ? 'red' : 'yellow';
+    const vi = hasShield
+      ? 'Đã lắp lá chắn bức xạ cho phi hành đoàn, chặn khoảng 40% liều bức xạ vũ trụ trong suốt hành trình.'
+      : mandatory
+        ? 'Đang có Cảnh báo bão mặt trời (SPE): bắt buộc phải lắp lá chắn bức xạ trước khi phóng.'
+        : 'Chưa lắp lá chắn bức xạ. Trong điều kiện bình thường vẫn phóng được nhưng phi hành đoàn chịu liều bức xạ cao hơn.';
+    const en = hasShield
+      ? 'Crew radiation shielding is fitted, blocking roughly 40% of the transit radiation dose.'
+      : mandatory
+        ? 'Solar Flare Alert (SPE) is active: crew radiation shielding is mandatory before launch.'
+        : 'No radiation shield fitted. Still cleared in normal weather, though the crew absorbs a higher dose.';
+
+    checks.push({
+      id: 'radiation',
+      labelKey: 'p2.check.radiation',
+      hintKey: 'p2.check.radiation.hint',
+      labelVi: 'Kíp bay có được che bức xạ không',
+      labelEn: 'Is the crew shielded from radiation',
+      labelNasa: 'Radiation Shielding',
+      status,
+      detailVi: vi,
+      detailEn: en,
+    });
+  }
+
   return checks;
 }
 
@@ -1187,9 +1441,18 @@ function buildState() {
   design.rtgRequired = isNuclearBatteryIds(design.ids);
   state.compliance.rtgRequired = design.rtgRequired;
 
+  const costRounded = round(design.costMusd, 0);
+  const budgetRounded = round(design.budgetMusd, 0);
+  const budgetRemainingMusd = round(budgetRounded - costRounded, 0);
+  const budgetRemainingPct = budgetRounded > 0 ? round((budgetRemainingMusd / budgetRounded) * 100, 1) : 0;
+
   const totals = {
     massKg: round(design.wetMassKg, 0),
-    costMusd: round(design.costMusd, 0),
+    costMusd: costRounded,
+    budgetMusd: budgetRounded,
+    budgetRemainingMusd,
+    budgetRemainingPct,
+    launcherCostMusd: round(design.launcherCostMusd, 0),
     powerW: round(design.powerGenW - design.powerDrawW, 0),
     deltaVAvailableMs: round(design.deltaVAvailableMs, 0),
     deltaVNeededMs: design.deltaVNeededMs,
@@ -1217,6 +1480,7 @@ function buildState() {
     daysToArrival: round(design.daysToArrival, 1),
     crewOnMars: state.crewOnMars,
     signalStrength: round(state.signalStrength, 2),
+    dailyModifier: design.dailyModifier ? cloneJson(design.dailyModifier) : null,
 
     selection: {
       objective: state.selection.objective,
@@ -1486,13 +1750,10 @@ const phase2Engine = {
     const p = patch || {};
     const group = p.group;
     const part = p.part;
+    const CLEARABLE = ['trajectory', 'shielding', 'edl', 'comms', 'life_support'];
     if (!group || !part) {
-      /* Riêng nhóm trajectory cho phép gỡ: part = null nghĩa là bỏ chọn
-         hồ sơ đường bay. Các nhóm module không cho gỡ vì engine luôn
-         phải có một module trong mỗi nhóm.
-         Trajectory alone may be cleared with part = null. */
-      if (group === 'trajectory' && part === null) {
-        state.selection.trajectory = null;
+      if (part === null && CLEARABLE.indexOf(group) >= 0) {
+        state.selection[group] = null;
         emitState('selection');
       }
       return getState();
@@ -1601,20 +1862,28 @@ const phase2Engine = {
 
     const view = buildState();
     const blockedBy = [];
+    const redChecks = [];
+    let greenCount = 0;
 
     for (const check of view.checks) {
-      if (check.status === 'red') blockedBy.push(check.id);
+      if (check.status === 'red') {
+        blockedBy.push(check.id);
+        redChecks.push(check.id);
+      } else if (check.status === 'green') {
+        greenCount += 1;
+      }
     }
     if (!view.compliance.sterilized) blockedBy.push('compliance.sterilized');
     if (view.compliance.rtgRequired && !view.compliance.rtg_approved) {
       blockedBy.push('compliance.rtg_approved');
     }
+    const greenRatio = view.checks.length > 0 ? greenCount / view.checks.length : 0;
 
     /* ---------- cố phóng dù còn đỏ ----------
        Thứ tự kiểm quan trọng: thiếu delta-v thì tàu không tới nơi
        được, đó là lỗi nặng nhất và phải báo trước. Mất kênh liên lạc
        đứng sau vì tàu vẫn bay được, chỉ là không ai điều khiển. */
-    if (force && blockedBy.length > 0) {
+    if (force && (blockedBy.length > 0 || redChecks.length > 0)) {
       const design = computeDesign(state);
       const marginDb = estimateCommsMarginDb(design);
 
@@ -1632,8 +1901,8 @@ const phase2Engine = {
           ok: false,
           blockedBy,
           failed: 'orbit_miss',
-          messageVi: 'Đã cố phóng. Không đủ delta-v để bắt quỹ đạo Sao Hỏa.',
-          messageEn: 'Forced the launch. There is not enough delta-v to capture at Mars.',
+          messageVi: 'Đã cố phóng. Không đủ delta-v hoặc quá tải tên lửa để bắt quỹ đạo Sao Hỏa.',
+          messageEn: 'Forced the launch. Insufficient delta-v or launcher capacity to capture at Mars.',
           detail,
           state: getState(),
         };
@@ -1658,9 +1927,14 @@ const phase2Engine = {
         };
       }
 
-      /* Các mục đỏ khác mà vẫn cố phóng: không có cảnh thua riêng,
-         chỉ là binh biến nếu số mâu thuẫn đủ nhiều. */
-      const mutiny = checkMutiny(design, state);
+      /* Các mục đỏ khác mà vẫn cố phóng: kích hoạt binh biến nếu đủ mâu thuẫn
+         hoặc khi người chơi cưỡng chế vượt qua các chốt đỏ. */
+      const mutiny = checkMutiny(design, state) || (redChecks.length > 0 ? failMission('mutiny', {
+        forced: true,
+        conflicts: countUnresolvedConflicts(design, state),
+        conflictCount: countUnresolvedConflicts(design, state).length,
+        conflictLimit: MUTINY_CONFLICT_LIMIT,
+      }) : null);
       if (mutiny) {
         return {
           ok: false,
@@ -1672,6 +1946,10 @@ const phase2Engine = {
           state: getState(),
         };
       }
+    }
+
+    if (!force && blockedBy.length === 0 && greenRatio < 0.8) {
+      blockedBy.push('green_ratio_low');
     }
 
     if (blockedBy.length > 0) {

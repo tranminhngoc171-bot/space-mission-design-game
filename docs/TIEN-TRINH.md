@@ -1,5 +1,7 @@
 # TIẾN TRÌNH DỰ ÁN — lưu lúc tạm dừng
 
+> **Cập nhật 2026-12-05:** Antigravity tiếp quản nâng cấp UI/UX. Đọc `ANTIGRAVITY_GUIDE.md` ở gốc repo TRƯỚC khi làm gì — file đó tổng hợp toàn bộ ràng buộc, 3 bẫy deploy, vùng sở hữu file và danh sách lỗi UI còn lại.
+
 Cập nhật lần cuối: đêm 15/11/2026, trước khi tắt máy đi ngủ.
 Đọc file này trước khi làm tiếp bất cứ việc gì.
 
